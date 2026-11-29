@@ -225,7 +225,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         // Check that zone count is within the supported range 1 - max zones for this model
         int maxZones = getMaxZonesForModel(thing.getThingTypeUID().getId());
         if (config.getZoneCount() < 1 || config.getZoneCount() > maxZones) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
                     "This binding supports 1 to " + maxZones + " zones. Please update the zone count.");
             return false;
         }
@@ -238,7 +238,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         if (config.arePresetNamesEnabled() && config.enableTunerSupport) {
             NadTunerPresets tunerPresets = new NadTunerPresets();
             if (config.getPresetNamesFilePath().isBlank()) {
-                updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
+                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
                         "The tuner presets file name '" + config.getPresetNamesFilePath()
                                 + "' is blank!  Please update name that inlcudes a valid path and file name...");
                 return false;
@@ -247,12 +247,12 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
             File tempFile = new File(presetFileName);
             boolean exists = tempFile.exists();
             if (!exists) {
-                updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
+                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
                         "The tuner presets file name '" + config.getPresetNamesFilePath()
                                 + "' was not found!  Please update name that inlcudes a valid path and file name...");
                 return false;
             } else if (!tunerPresets.presetFileIsValid(presetFileName)) {
-                updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR,
+                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
                         "The tuner presets file is not formated correctly! Please check the OPENHAB log for details and correct errors in '"
                                 + config.getPresetNamesFilePath() + "'");
                 return false;
@@ -424,7 +424,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 }
                 if (error != null) {
                     // Connection errors - set thing to offline and send diagnostic messages
-                    updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, error);
+                    updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, error);
                 } else {
                     // Connection is active, set thing to ONLINE
                     updateStatus(ThingStatus.ONLINE);
@@ -939,7 +939,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         if (logger.isDebugEnabled()) {
             logger.debug("Connection error occurred to NAD Device @{}", config.ipAddress + ":" + config.telnetPort);
         }
-        updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, errorMessage);
+        updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, errorMessage);
         // To be sure, in case something is still running, try to close the connection..
         if (connector.isConnected()) {
             connector.close();

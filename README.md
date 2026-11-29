@@ -15,6 +15,10 @@ This binding lives in its own repository and is built for two openHAB lines:
 | 5.x     | `main` | `v5.x.y`     | 21            |
 | 4.x     | `4.x`  | `v4.x.y`     | 17            |
 
+openHAB 5.3 is being tested on the `build-openhab-5.3` branch, which builds against
+5.3.0-SNAPSHOT until 5.3.0 is released. The 5.2 jar is expected to run on 5.3 as well,
+because it does not use any of the Jetty or Jakarta packages that changed in 5.3.
+
 To install, download the jar for your openHAB version from the
 [Releases](https://github.com/dschoepel/openhab-binding-nadavr/releases) page and copy it
 into your openHAB `addons` folder (for example `/usr/share/openhab/addons/`). Remove any
