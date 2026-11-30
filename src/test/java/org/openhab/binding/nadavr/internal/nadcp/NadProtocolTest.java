@@ -53,6 +53,12 @@ class NadProtocolTest {
     }
 
     @Test
+    void stepIsSentAsVariableFollowedByPlusOrMinus() {
+        assertThat(NadProtocol.createNADCommand(message("Main", "Volume", "=", "+")), is("\rMain.Volume+\r"));
+        assertThat(NadProtocol.createNADCommand(message("Zone2", "Volume", "=", "-")), is("\rZone2.Volume-\r"));
+    }
+
+    @Test
     void replyIsSplitIntoPrefixVariableOperatorAndValue() throws NadException {
         NadMessage msg = parse("Tuner.FM.RDSText=Community First Credit Union: We'll Find A Way!\r");
         assertThat(msg.getPrefix(), is("Tuner"));

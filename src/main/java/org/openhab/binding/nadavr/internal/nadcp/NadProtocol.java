@@ -12,6 +12,7 @@
  */
 package org.openhab.binding.nadavr.internal.nadcp;
 
+import static org.openhab.binding.nadavr.internal.NadAvrBindingConstants.NAD_EQUALS_OPERATOR;
 import static org.openhab.binding.nadavr.internal.NadAvrBindingConstants.NAD_QUERY;
 
 import java.nio.charset.StandardCharsets;
@@ -68,6 +69,10 @@ public class NadProtocol {
         if (NAD_QUERY.equals(msg.getOperator()) || NAD_QUERY.equals(msg.getValue())) {
             // A query is "Prefix.Variable?", also when built from a set command with "?" as its value
             data = msg.getPrefix() + "." + msg.getVariable() + NAD_QUERY;
+        } else if (NAD_EQUALS_OPERATOR.equals(msg.getOperator())
+                && ("+".equals(msg.getValue()) || "-".equals(msg.getValue()))) {
+            // A step up or down is "Prefix.Variable+", also when built from a set command with "+" as its value
+            data = msg.getPrefix() + "." + msg.getVariable() + msg.getValue();
         } else {
             data = msg.getPrefix() + "." + msg.getVariable() + msg.getOperator() + msg.getValue();
         }
