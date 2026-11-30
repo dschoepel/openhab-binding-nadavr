@@ -410,8 +410,10 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                     synchronized (sequenceLock) {
                         try {
                             // Send commands to Receiver to initialize channel states and verify connection
-                            requestDeviceDetails();
-                            connector.sendCommand(buidMsgFromCommand(NadCommand.POWER_QUERY));
+                            connector.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Main.toString())
+                                    .variable(NadCommand.POWER_QUERY.getVariable())
+                                    .operator(NadCommand.POWER_QUERY.getOperator())
+                                    .value(NadCommand.POWER_QUERY.getValue()).build());
                         } catch (NadException e) {
                             error = "@text/offline.comm-error-first-command-after-reconnection";
                             if (logger.isDebugEnabled()) {
@@ -837,8 +839,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 }
             }
 
-            // Refresh tuner state information
-            refreshTunerDetails();
+            if (config.enableTunerSupport) {
+                refreshTunerDetails();
+            }
 
             // When adding new zone commands be sure to include in array to refresh states...
             List<NadCommand> nadZoneRefreshCmds = new ArrayList<>(
@@ -850,47 +853,18 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 if (NAD_QUERY.equals(nadCmd.getOperator())) {
                     logger.debug("------- >>> NADcmd = {}", nadCmd);
                     for (int zone = 1; zone <= config.getZoneCount(); zone++) {
-                        switch (zone) {
-                            case 1: // MainZone - 1
-                                if (NadCommand.VOLUME_CONTROL_QUERY.equals(nadCmd)
-                                        || NadCommand.VOLUME_FIXED_QUERY.equals(nadCmd)) {
-                                    break; // not valid for main zone
-                                }
-                                queryCmd = new NadMessage.MessageBuilder().prefix(Prefix.Main.toString())
-                                        .variable(nadCmd.getVariable().toString())
-                                        .operator(nadCmd.getOperator().toString()).value(nadCmd.getValue().toString())
-                                        .build();
-                                break;
-                            case 2: // Zone 2
-                                if (NadCommand.LISTENING_MODE_QUERY.equals(nadCmd)) {
-                                    break; // only valid for main zone
-                                }
-                                queryCmd = new NadMessage.MessageBuilder().prefix(Prefix.Zone2.toString())
-                                        .variable(nadCmd.getVariable().toString())
-                                        .operator(nadCmd.getOperator().toString()).value(nadCmd.getValue().toString())
-                                        .build();
-                                break;
-                            case 3: // Zone 3
-                                if (NadCommand.LISTENING_MODE_QUERY.equals(nadCmd)) {
-                                    break; // only valid for main zone
-                                }
-                                queryCmd = new NadMessage.MessageBuilder().prefix(Prefix.Zone3.toString())
-                                        .variable(nadCmd.getVariable().toString())
-                                        .operator(nadCmd.getOperator().toString()).value(nadCmd.getValue().toString())
-                                        .build();
-                                break;
-                            case 4: // Zone 4
-                                if (NadCommand.LISTENING_MODE_QUERY.equals(nadCmd)) {
-                                    break; // only valid for main zone
-                                }
-                                queryCmd = new NadMessage.MessageBuilder().prefix(Prefix.Zone4.toString())
-                                        .variable(nadCmd.getVariable().toString())
-                                        .operator(nadCmd.getOperator().toString()).value(nadCmd.getValue().toString())
-                                        .build();
-                                break;
-                            default: // General commands
-                                break;
+                        // Listening mode is main zone only; volume control and fixed volume are zones 2-4 only
+                        if (zone == 1 && (NadCommand.VOLUME_CONTROL_QUERY.equals(nadCmd)
+                                || NadCommand.VOLUME_FIXED_QUERY.equals(nadCmd))) {
+                            continue;
                         }
+                        if (zone > 1 && NadCommand.LISTENING_MODE_QUERY.equals(nadCmd)) {
+                            continue;
+                        }
+                        String zonePrefix = zone == 1 ? Prefix.Main.toString() : "Zone" + zone;
+                        queryCmd = new NadMessage.MessageBuilder().prefix(zonePrefix)
+                                .variable(nadCmd.getVariable().toString()).operator(nadCmd.getOperator().toString())
+                                .value(nadCmd.getValue().toString()).build();
                         try {
                             connector.sendCommand(queryCmd);
                         } catch (NadException e1) {
@@ -942,17 +916,6 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
             connector.close();
             ;
         }
-    }
-
-    /**
-     * Method to format command components into an NadMessage
-     *
-     * @param command - ENUM {@link NadCommand.java} version of an NADCommand
-     * @return formatted NadMessage (.e.g Main.Power=On)
-     */
-    private NadMessage buidMsgFromCommand(NadCommand command) {
-        return new NadMessage.MessageBuilder().prefix(command.getPrefix()).variable(command.getVariable())
-                .operator(command.getOperator()).value(command.getValue()).build();
     }
 
     /**
