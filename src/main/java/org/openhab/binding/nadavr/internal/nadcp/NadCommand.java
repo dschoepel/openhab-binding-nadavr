@@ -12,7 +12,9 @@
  */
 package org.openhab.binding.nadavr.internal.nadcp;
 
-import java.util.HashMap;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -186,7 +188,10 @@ public enum NadCommand {
         DAB;
     }
 
-    private static HashMap<String, NadCommand> commandList = new HashMap<String, NadCommand>();
+    // Commands by variable and operator; a later command with the same key replaces an earlier one
+    private static final Map<String, NadCommand> COMMANDS = Arrays.stream(values())
+            .collect(Collectors.toUnmodifiableMap(command -> command.getVariable() + command.getOperator(),
+                    command -> command, (earlier, later) -> later));
 
     private String prefix;
     private String variable;
@@ -249,16 +254,6 @@ public enum NadCommand {
     // }
 
     /**
-     * The intializeCommandList() method builds the list of commands that this binding supports
-     */
-    public static void initializeCommandList() {
-        for (NadCommand command : values()) {
-            String key = command.getVariable() + command.getOperator();
-            commandList.put(key, command);
-        }
-    }
-
-    /**
      * Method to determine if the command received from the NAD device is supported
      *
      * @param variable - see enum {@link NadCommand} variable part of command
@@ -269,9 +264,9 @@ public enum NadCommand {
     public static @Nullable NadCommand getCommandByVariableAndOperator(String variable, String operator)
             throws IllegalArgumentException {
         String key = variable + operator;
-        if (commandList.containsKey(key)) {
-            NadCommand candidate = commandList.get(key);
-            return candidate;
+        NadCommand command = COMMANDS.get(key);
+        if (command != null) {
+            return command;
         }
         throw new IllegalArgumentException(
                 "There is no matching command name for the variable '" + variable + "' and operator '" + operator);
