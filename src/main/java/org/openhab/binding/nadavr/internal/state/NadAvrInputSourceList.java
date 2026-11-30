@@ -13,58 +13,46 @@
 package org.openhab.binding.nadavr.internal.state;
 
 import java.util.Arrays;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.nadavr.internal.nadcp.NadCommand.DefaultSourceNames;
 
 /**
- * The {@link NadAvrInputSourceList.java} class for An Array that is used to store/update input source names
- * dynamically.
+ * The {@link NadAvrInputSourceList} holds the input source names of one receiver. They start as "Source01" to
+ * "Source10" and are replaced by the names the receiver reports.
  *
  * @author Dave J Schoepel - Initial contribution
  */
 @NonNullByDefault
 public class NadAvrInputSourceList {
 
-    public static String[] sourceNameList = sourceNames();
+    private final String[] sourceNames = Arrays.stream(DefaultSourceNames.values()).map(Enum::name)
+            .toArray(String[]::new);
+
+    public int size() {
+        return sourceNames.length;
+    }
 
     /**
-     * Initialize source names list with default source names
-     *
-     * @return sourceNames - array
+     * @param index zero-based input index
+     * @return the name of the input
      */
-    public static String[] sourceNames() {
-        Set<String> nameSet = Arrays.stream(DefaultSourceNames.values()).map(prefix -> new String(prefix.name()))
-                .collect(Collectors.toSet());
-        String[] sourceNames = nameSet.toArray(new String[nameSet.size()]);
-        Arrays.sort(sourceNames);
-        return sourceNames;
+    public synchronized String getSourceName(int index) {
+        return sourceNames[index];
     }
 
-    public static String[] getSourceNameList() {
-        return sourceNameList;
-    }
-
-    public static void setSourceNameList(String[] sourceNameList) {
-        NadAvrInputSourceList.sourceNameList = sourceNameList;
-    }
-
-    public static int size() {
-        return sourceNameList.length;
-    }
-
-    public static void updateSourceName(int index, String sourceName) {
-        sourceNameList[index] = sourceName;
-    }
-
-    public static String getSourceName(int index) {
-        return sourceNameList[index];
-    }
-
-    @Override
-    public String toString() {
-        return "InputSourceList [toString()=" + super.toString() + "]";
+    /**
+     * Sets the name of an input. A name for an input this list does not hold is ignored.
+     *
+     * @param index zero-based input index
+     * @param sourceName name reported by the receiver
+     * @return true if the name was set
+     */
+    public synchronized boolean updateSourceName(int index, String sourceName) {
+        if (index < 0 || index >= sourceNames.length) {
+            return false;
+        }
+        sourceNames[index] = sourceName;
+        return true;
     }
 }

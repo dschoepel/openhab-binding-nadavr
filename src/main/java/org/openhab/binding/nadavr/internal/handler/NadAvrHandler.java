@@ -84,8 +84,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
     private NadAvrStateDescriptionProvider stateDescriptionProvider;
 
     private NadIpConnector connector = new NadIpConnector("127.0.0.1", 23, "OH-Binding-nadavr");
-    private NadPopulateInputs populateInputs = new NadPopulateInputs(thing.getUID(), config, connector,
-            stateDescriptionProvider, true, 10, scheduler);
+    // Input names reported by this receiver
+    private final NadAvrInputSourceList sourceNames = new NadAvrInputSourceList();
+    private NadPopulateInputs populateInputs;
     private NadAvrState nadavrState = new NadAvrState(this);
     private NadTunerMonitor tunerMonitor = new NadTunerMonitor(connector, config, nadavrState, "OH-Binding-nadavr",
             scheduler);
@@ -105,6 +106,8 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
     public NadAvrHandler(Thing thing, NadAvrStateDescriptionProvider stateDescriptionProvider) {
         super(thing);
         this.stateDescriptionProvider = stateDescriptionProvider;
+        this.populateInputs = new NadPopulateInputs(thing.getUID(), config, connector, stateDescriptionProvider,
+                sourceNames, true, 10, scheduler);
     }
 
     /**
@@ -133,9 +136,6 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
             logger.info("nadavr:NadHandler using configuration: {}", config.toString());
         }
 
-        /* Initialize the list of commands this binding supports */
-        NadCommand.initializeCommandList();
-
         /* Set up number of zones specified for this thing in the configuration */
         configureZoneChannels(config);
 
@@ -160,7 +160,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
             int numberOfInputSources = getNumberOfInputSources(thing.getThingTypeUID().getId());
             if (numberOfInputSources > 0) {
                 populateInputs = new NadPopulateInputs(thing.getUID(), config, connector, stateDescriptionProvider,
-                        true, numberOfInputSources, scheduler);
+                        sourceNames, true, numberOfInputSources, scheduler);
                 populateInputs.startPi();
             }
         } // end if populatInputs
@@ -667,23 +667,23 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
             if (commandPrefix.contains(NAD_PREFIX_SOURCE) && msg.getVariable().contains(NAD_VARIABLE_NAME)
                     && NAD_EQUALS_OPERATOR.equals(msg.getOperator())) {
                 int index = (Integer.parseInt(commandPrefix.substring(6).stripTrailing()) - 1);
-                NadAvrInputSourceList.updateSourceName(index, msg.getValue());
-                if (logger.isDebugEnabled()) {
-                    logger.debug("NadAvrInputSourceList updated with new name at index - {}, value = {}", index,
-                            msg.getValue());
+                if (sourceNames.updateSourceName(index, msg.getValue())) {
+                    logger.debug("Input {} is named {}", index + 1, msg.getValue());
+                } else {
+                    logger.debug("Ignoring the name of input {}, which this binding does not support", index + 1);
                 }
             }
             // Process valid command to update the respective channel state.
             if (receivedCommand != null) {
                 switch (receivedCommand) {
                     case SOURCE_SET:
-                        if (NadAvrInputSourceList.size() > 0) {
+                        if (sourceNames.size() > 0) {
                             String sourceName = "";
                             int index = (Integer.parseInt(msg.getValue()));
                             if (index >= 11 && !ZONE1.equals(commandPrefix)) { // Zones2-3 include Local source
                                 sourceName = LOCAL;
                             } else {
-                                sourceName = NadAvrInputSourceList.getSourceName(index - 1);
+                                sourceName = sourceNames.getSourceName(index - 1);
                             }
                             nadavrState.setSourceName(msg.getPrefix().toString(), sourceName);
                         }
@@ -986,7 +986,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 }
                 StringType key = new StringType(String.valueOf(keyVal));
                 /* Retrieve the default name for the preset preset names list array (index starts at zero) */
-                String name = NadTunerPresetNameList.getTunerPreseteName(i - 1);
+                String name = NadTunerPresetNameList.getTunerPresetName(i - 1);
                 /* Get the preset name from the user provided file. If value returned is "Not Set" use default. */
                 StringType presetName = nadavrState.getPresetDetail(key);
                 if (!StringType.valueOf(UnDefType.UNDEF.toString()).equals(presetName)) {
@@ -999,7 +999,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
             /* Return presets to default if there is no user provided preset names file */
             for (int i = 1; i <= NadTunerPresetNameList.size(); i++) {
                 /* Retrieve the default name for the preset preset names list array (index starts at zero) */
-                String name = NadTunerPresetNameList.getTunerPreseteName(i - 1);
+                String name = NadTunerPresetNameList.getTunerPresetName(i - 1);
                 /* Build options for the Tuner Preset channel */
                 options.add(new StateOption(String.valueOf(i), name));
             }

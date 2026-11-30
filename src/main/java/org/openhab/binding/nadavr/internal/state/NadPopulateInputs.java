@@ -54,6 +54,7 @@ public class NadPopulateInputs {
     NadAvrConfiguration config;
     NadAvrStateDescriptionProvider stateDescriptionProvider;
     NadIpConnector connection;
+    private final NadAvrInputSourceList sourceNames;
 
     /**
      * Constructor for populating the NAD Input source names for each of the Devices zones.
@@ -62,13 +63,15 @@ public class NadPopulateInputs {
      * @param config - thing configuration settings
      * @param connection - details for the thing used to request source names
      * @param stateDescriptionProvider - used to dynamically update the channel options with input source names
+     * @param sourceNames - input names of this receiver
      * @param sendSourceQuery - flag to indicate if a source query has been sent to prevent sending too many requests
      * @param numberOfInputSources - number of input sources associated with the things model
      * @param scheduler - the thing handler's scheduler that runs the queries
      */
     public NadPopulateInputs(ThingUID thingUID, NadAvrConfiguration config, NadIpConnector connection,
-            NadAvrStateDescriptionProvider stateDescriptionProvider, boolean sendSourceQuery, int numberOfInputSources,
-            ScheduledExecutorService scheduler) {
+            NadAvrStateDescriptionProvider stateDescriptionProvider, NadAvrInputSourceList sourceNames,
+            boolean sendSourceQuery, int numberOfInputSources, ScheduledExecutorService scheduler) {
+        this.sourceNames = sourceNames;
         this.scheduler = scheduler;
         this.thingUID = thingUID;
         this.config = config;
@@ -93,7 +96,7 @@ public class NadPopulateInputs {
         }
         // Build list of source names to be used by Input Source channel (options)
         for (int i = 1; i <= numberOfInputSources; i++) {
-            String name = NadAvrInputSourceList.getSourceName(i - 1);
+            String name = sourceNames.getSourceName(i - 1);
             options.add(new StateOption(String.valueOf(i), name));
             optionsZ2to4.add(new StateOption(String.valueOf(i), name));
         }
