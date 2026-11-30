@@ -1,5 +1,7 @@
 # NAD Binding
 
+<img src="https://cdn.shopify.com/s/files/1/0784/9751/3722/files/NAD-LogoLockup_2026.png" alt="NAD logo" width="120">
+
 This binding controls NAD surround sound receivers and the NAD C 427 tuner.
 It connects over the network with the NAD control protocol, which NAD documents for its Ethernet and RS-232 ports.
 Receivers with an Ethernet port are connected directly.
