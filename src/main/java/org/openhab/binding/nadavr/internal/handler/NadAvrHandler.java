@@ -14,12 +14,13 @@ package org.openhab.binding.nadavr.internal.handler;
 
 import static org.openhab.binding.nadavr.internal.NadAvrBindingConstants.*;
 
-import java.io.File;
 import java.math.BigDecimal;
+import java.nio.file.InvalidPathException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
@@ -234,27 +235,19 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
             logger.debug("enableTunerSupport is {}", config.enableTunerSupport);
         }
 
-        // Check for tuner preset details file being enabled
+        // The preset file is read once here; the presets are kept until the next initialize
+        nadavrState.setTunerPresets(Map.of());
         if (config.arePresetNamesEnabled() && config.enableTunerSupport) {
-            NadTunerPresets tunerPresets = new NadTunerPresets();
             if (config.getPresetNamesFilePath().isBlank()) {
                 updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
-                        "The tuner presets file name '" + config.getPresetNamesFilePath()
-                                + "' is blank!  Please update name that inlcudes a valid path and file name...");
+                        "Preset names are enabled, but no tuner preset file is set.");
                 return false;
             }
-            String presetFileName = config.getPresetNamesFilePath();
-            File tempFile = new File(presetFileName);
-            boolean exists = tempFile.exists();
-            if (!exists) {
-                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
-                        "The tuner presets file name '" + config.getPresetNamesFilePath()
-                                + "' was not found!  Please update name that inlcudes a valid path and file name...");
-                return false;
-            } else if (!tunerPresets.presetFileIsValid(presetFileName)) {
-                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
-                        "The tuner presets file is not formated correctly! Please check the OPENHAB log for details and correct errors in '"
-                                + config.getPresetNamesFilePath() + "'");
+            try {
+                nadavrState.setTunerPresets(
+                        NadTunerPresets.load(NadTunerPresets.resolve(config.getPresetNamesFilePath())));
+            } catch (NadException | InvalidPathException e) {
+                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
                 return false;
             }
         }
@@ -746,11 +739,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         nadavrState.setTunerFMMute(commandPrefix, NAD_ON.equalsIgnoreCase(msg.getValue()));
                         break;
                     case TUNER_PRESET_SET:
-                        String fileName = "";
-                        if (config.enablePresetNames) {
-                            fileName = config.getPresetNamesFilePath();
-                        }
-                        nadavrState.setTunerPreset(commandPrefix, msg.getValue().toString(), fileName);
+                        nadavrState.setTunerPreset(commandPrefix, msg.getValue().toString());
                         break;
                     case TUNER_FM_RDS_TEXT_SET: {
                         String rdsText = msg.getValue().toString();
@@ -992,7 +981,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 /* Retrieve the default name for the preset preset names list array (index starts at zero) */
                 String name = NadTunerPresetNameList.getTunerPreseteName(i - 1);
                 /* Get the preset name from the user provided file. If value returned is "Not Set" use default. */
-                StringType presetName = nadavrState.getPresetDetail(key, config.getPresetNamesFilePath());
+                StringType presetName = nadavrState.getPresetDetail(key);
                 if (!StringType.valueOf(UnDefType.UNDEF.toString()).equals(presetName)) {
                     name = presetName.toString();
                 }

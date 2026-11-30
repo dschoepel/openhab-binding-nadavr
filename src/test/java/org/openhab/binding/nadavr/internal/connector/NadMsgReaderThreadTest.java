@@ -51,10 +51,10 @@ class NadMsgReaderThreadTest {
 
         @Override
         protected synchronized int readInput(byte[] dataBuffer) {
-            byte[] next = reads.poll();
-            if (next == null) {
+            if (reads.isEmpty()) {
                 return endOfStream ? -1 : 0;
             }
+            byte[] next = reads.removeFirst();
             // Like a socket, return no more than fits; the rest comes with the next read
             int length = Math.min(next.length, dataBuffer.length);
             System.arraycopy(next, 0, dataBuffer, 0, length);
