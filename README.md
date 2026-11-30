@@ -10,7 +10,7 @@ Models with only an RS-232 port are connected through a serial to Ethernet conve
 ## Supported Things
 
 | Thing type | Device                        | Connection         | Zones | Tuner | Tested |
-|------------|-------------------------------|--------------------|-------|-------|--------|
+| ---------- | ----------------------------- | ------------------ | ----- | ----- | ------ |
 | `t187`     | T 187 surround sound preamp   | Ethernet           | 4     | No    | No     |
 | `t765`     | T 765 surround sound receiver | RS-232 (converter) | 4     | Yes   | No     |
 | `t775`     | T 775 surround sound receiver | RS-232 (converter) | 4     | Yes   | No     |
@@ -35,7 +35,7 @@ Add them manually.
 ## Thing Configuration
 
 | Parameter             | Type    | Description                                                                                     | Default | Required | Advanced |
-|-----------------------|---------|-------------------------------------------------------------------------------------------------|---------|----------|----------|
+| --------------------- | ------- | ----------------------------------------------------------------------------------------------- | ------- | -------- | -------- |
 | `ipAddress`           | text    | IP address of the receiver, or of the serial to Ethernet converter it is connected to           |         | Yes      | No       |
 | `telnetPort`          | integer | TCP port of the receiver or converter                                                           | 23      | No       | Yes      |
 | `zoneCount`           | integer | Number of zones to show channels for, including the main zone, from 1 to the zones of the model | 1       | No       | No       |
@@ -72,7 +72,7 @@ To see a station name instead of a number, list the presets in an XML file:
 ```
 
 | Element     | Content                                     |
-|-------------|---------------------------------------------|
+| ----------- | ------------------------------------------- |
 | `id`        | Preset number with two digits, `01` to `40` |
 | `band`      | `FM`, `AM`, `XM` or `DAB`                   |
 | `frequency` | Frequency, or channel number on XM          |
@@ -91,28 +91,28 @@ Channels marked as advanced are shown in the UI when _Show advanced_ is selected
 
 ### Main Zone (`zone1`) of the Receivers
 
-| Channel          | Type   | Read/Write | Description                                                            | Advanced |
-|------------------|--------|------------|------------------------------------------------------------------------|----------|
-| `power`          | Switch | RW         | Power of the zone                                                      | No       |
-| `source`         | String | RW         | Input source, `1` to `10`, shown with the input names of the receiver  | No       |
-| `volume`         | Dimmer | RW         | Volume in percent of the range from -99 dB to +19 dB                   | No       |
-| `volume-db`      | Number | RW         | Volume in dB, from -99 to +19                                          | No       |
-| `mute`           | Switch | RW         | Mute                                                                   | No       |
-| `listening-mode` | String | RW         | Surround mode                                                          | Yes      |
-| `sleep`          | Number | RW         | Minutes until the sleep timer switches the receiver off, 0 for off     | No       |
+| Channel          | Type   | Read/Write | Description                                                           | Advanced |
+| ---------------- | ------ | ---------- | --------------------------------------------------------------------- | -------- |
+| `power`          | Switch | RW         | Power of the zone                                                     | No       |
+| `source`         | String | RW         | Input source, `1` to `10`, shown with the input names of the receiver | No       |
+| `volume`         | Dimmer | RW         | Volume in percent of the range from -99 dB to +19 dB                  | No       |
+| `volume-db`      | Number | RW         | Volume in dB, from -99 to +19                                         | No       |
+| `mute`           | Switch | RW         | Mute                                                                  | No       |
+| `listening-mode` | String | RW         | Surround mode                                                         | Yes      |
+| `sleep`          | Number | RW         | Minutes until the sleep timer switches the receiver off, 0 for off    | No       |
 
 ### Zones 2 to 4 (`zone2`, `zone3`, `zone4`) of the Receivers
 
-| Channel           | Type   | Read/Write | Description                                                         | Advanced |
-|-------------------|--------|------------|---------------------------------------------------------------------|----------|
-| `power`           | Switch | RW         | Power of the zone                                                   | No       |
-| `source`          | String | RW         | Input source, `1` to `10`, or `11` for the local input of the zone  | No       |
-| `volume`          | Dimmer | RW         | Volume in percent of the range from -99 dB to +19 dB                | No       |
-| `volume-db`       | Number | RW         | Volume in dB, from -99 to +19                                       | No       |
-| `mute`            | Switch | RW         | Mute                                                                | No       |
-| `volume-control`  | String | RW         | `Variable` or `Fixed` volume                                        | Yes      |
-| `volume-fixed`    | Dimmer | RW         | Volume while volume control is `Fixed`, in percent                  | Yes      |
-| `volume-fixed-db` | Number | RW         | Volume while volume control is `Fixed`, in dB                       | Yes      |
+| Channel           | Type   | Read/Write | Description                                                        | Advanced |
+| ----------------- | ------ | ---------- | ------------------------------------------------------------------ | -------- |
+| `power`           | Switch | RW         | Power of the zone                                                  | No       |
+| `source`          | String | RW         | Input source, `1` to `10`, or `11` for the local input of the zone | No       |
+| `volume`          | Dimmer | RW         | Volume in percent of the range from -99 dB to +19 dB               | No       |
+| `volume-db`       | Number | RW         | Volume in dB, from -99 to +19                                      | No       |
+| `mute`            | Switch | RW         | Mute                                                               | No       |
+| `volume-control`  | String | RW         | `Variable` or `Fixed` volume                                       | Yes      |
+| `volume-fixed`    | Dimmer | RW         | Volume while volume control is `Fixed`, in percent                 | Yes      |
+| `volume-fixed-db` | Number | RW         | Volume while volume control is `Fixed`, in dB                      | Yes      |
 
 Zones above `zoneCount` have no channels.
 
@@ -120,22 +120,22 @@ Zones above `zoneCount` have no channels.
 
 These channels are updated when `enableTunerSupport` is on.
 
-| Channel            | Type   | Read/Write | Description                                                                 | Advanced |
-|--------------------|--------|------------|-----------------------------------------------------------------------------|----------|
-| `band`             | String | RW         | Band: `FM`, `AM`, `XM` or `DAB`                                             | No       |
-| `am-frequency`     | Number | RW         | AM frequency in kHz                                                         | No       |
-| `fm-frequency`     | Number | RW         | FM frequency in MHz                                                         | No       |
-| `fm-mute`          | Switch | RW         | Mutes weak FM stations while searching                                      | No       |
-| `preset`           | String | RW         | Recalls a preset, `1` to `40`, shown with the preset names if set           | No       |
-| `preset-detail`    | String | R          | Band, frequency and name of the current preset, from the preset names file  | No       |
-| `fm-rds-name`      | String | R          | Name the FM station sends by RDS                                            | No       |
-| `fm-rds-text`      | String | R          | Text the FM station sends by RDS, such as the song playing                  | No       |
-| `xm-channel`       | String | RW         | XM channel number                                                           | Yes      |
-| `xm-channel-name`  | String | R          | Name of the XM channel                                                      | Yes      |
-| `xm-artist`        | String | R          | Artist playing on XM                                                        | Yes      |
-| `xm-song-title`    | String | R          | Song playing on XM                                                          | Yes      |
-| `dab-service-name` | String | R          | Name of the DAB station                                                      | Yes      |
-| `dab-dls-text`     | String | R          | Text the DAB station sends, such as the song playing                        | Yes      |
+| Channel            | Type   | Read/Write | Description                                                                | Advanced |
+| ------------------ | ------ | ---------- | -------------------------------------------------------------------------- | -------- |
+| `band`             | String | RW         | Band: `FM`, `AM`, `XM` or `DAB`                                            | No       |
+| `am-frequency`     | Number | RW         | AM frequency in kHz                                                        | No       |
+| `fm-frequency`     | Number | RW         | FM frequency in MHz                                                        | No       |
+| `fm-mute`          | Switch | RW         | Mutes weak FM stations while searching                                     | No       |
+| `preset`           | String | RW         | Recalls a preset, `1` to `40`, shown with the preset names if set          | No       |
+| `preset-detail`    | String | R          | Band, frequency and name of the current preset, from the preset names file | No       |
+| `fm-rds-name`      | String | R          | Name the FM station sends by RDS                                           | No       |
+| `fm-rds-text`      | String | R          | Text the FM station sends by RDS, such as the song playing                 | No       |
+| `xm-channel`       | String | RW         | XM channel number                                                          | Yes      |
+| `xm-channel-name`  | String | R          | Name of the XM channel                                                     | Yes      |
+| `xm-artist`        | String | R          | Artist playing on XM                                                       | Yes      |
+| `xm-song-title`    | String | R          | Song playing on XM                                                         | Yes      |
+| `dab-service-name` | String | R          | Name of the DAB station                                                    | Yes      |
+| `dab-dls-text`     | String | R          | Text the DAB station sends, such as the song playing                       | Yes      |
 
 XM and DAB need a receiver with the XM or DAB option.
 The NAD control protocol can only read DAB stations; use presets to change them.
@@ -143,7 +143,7 @@ The NAD control protocol can only read DAB stations; use presets to change them.
 ### C 427 Tuner
 
 | Group   | Channel         | Type   | Read/Write | Description                                                     |
-|---------|-----------------|--------|------------|-----------------------------------------------------------------|
+| ------- | --------------- | ------ | ---------- | --------------------------------------------------------------- |
 | `zone1` | `power`         | Switch | RW         | Power of the tuner                                              |
 | `zone1` | `model`         | String | R          | Model reported by the tuner                                     |
 | `zone1` | `sleep`         | Number | RW         | Minutes until the sleep timer switches the tuner off, 0 for off |
@@ -232,7 +232,7 @@ The preset names file keeps working as it is.
 ### Thing Types
 
 | Before           | Now    |
-|------------------|--------|
+| ---------------- | ------ |
 | `T187`           | `t187` |
 | `T765`           | `t765` |
 | `T775`           | `t775` |
@@ -251,7 +251,7 @@ A Thing UID changes the same way, for example `nadavr:T778:824f2cea` becomes `na
 The channel groups keep their ids: `zone1` to `zone4` and `tuner`.
 
 | Before           | Now                |
-|------------------|--------------------|
+| ---------------- | ------------------ |
 | `volumeDB`       | `volume-db`        |
 | `listeningMode`  | `listening-mode`   |
 | `volumeFixed`    | `volume-fixed`     |
@@ -283,10 +283,10 @@ The `sleep` channel is now a Number item (minutes), not a Dimmer.
 
 This section applies to the standalone repository and is not part of the openHAB add-on documentation.
 
-| openHAB | Branch  | Release tags | Java to build |
-|---------|---------|--------------|---------------|
-| 5.x     | `main`  | `v5.x.y`     | 21            |
-| 4.x     | `4.x`   | `v4.x.y`     | 17            |
+| openHAB | Branch | Release tags | Java to build |
+| ------- | ------ | ------------ | ------------- |
+| 5.x     | `main` | `v5.x.y`     | 21            |
+| 4.x     | `4.x`  | `v4.x.y`     | 17            |
 
 Download the jar for your openHAB version from the [Releases](https://github.com/dschoepel/openhab-binding-nadavr/releases) page and copy it into the openHAB `addons` folder, for example `/usr/share/openhab/addons/`.
 Remove any older `org.openhab.binding.nadavr` jar from that folder first.
