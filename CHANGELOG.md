@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 5.2.1 - 2026-11-29
 
 - Added the missing text for the two connection error statuses, which showed as
   `@text/offline.comm-error-...` keys in the UI.
+- Built against the same openHAB parent as 5.2.0, so it runs on the same openHAB versions.
 
 ## 5.2.0 - 2026-10-11
 
