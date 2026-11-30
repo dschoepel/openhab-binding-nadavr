@@ -91,9 +91,7 @@ public class NadPopulateInputs {
         isRunning = true;
         List<StateOption> options = new ArrayList<>();
         List<StateOption> optionsZ2to4 = new ArrayList<>();
-        if (logger.isDebugEnabled()) {
-            logger.debug("Number of input sources = {}", numberOfInputSources);
-        }
+        logger.debug("Number of input sources = {}", numberOfInputSources);
         // Build list of source names to be used by Input Source channel (options)
         for (int i = 1; i <= numberOfInputSources; i++) {
             String name = sourceNames.getSourceName(i - 1);
@@ -102,12 +100,10 @@ public class NadPopulateInputs {
         }
         // Zones 2-4 will have one extra input called local that points back to the main source
         optionsZ2to4.add(new StateOption(String.valueOf(options.size() + 1), LOCAL));
-        if (logger.isDebugEnabled()) {
-            logger.debug("Got Source Name input List from NAD Device {}", options);
-            logger.debug("Got Source Name input List from NAD Device {}", optionsZ2to4);
-        }
+        logger.debug("Got Source Name input List from NAD Device {}", options);
+        logger.debug("Got Source Name input List from NAD Device {}", optionsZ2to4);
         NadCommand srcQuery = NadCommand.INPUT_SOURCE_QUERY;
-        for (int i = 1; i <= config.getZoneCount(); i++) {
+        for (int i = 1; i <= config.zoneCount; i++) {
             switch (i) {
                 case 1:
                     stateDescriptionProvider.setStateOptions(new ChannelUID(thingUID, CHANNEL_MAIN_SOURCE), options);
@@ -148,9 +144,7 @@ public class NadPopulateInputs {
                     break;
             }
         }
-        if (logger.isDebugEnabled()) {
-            logger.debug("NadAvrPopulateInputs - populateInputs() finished....");
-        }
+        logger.debug("NadAvrPopulateInputs - populateInputs() finished....");
     }
 
     /**
@@ -162,9 +156,8 @@ public class NadPopulateInputs {
             try {
                 populateInputs();
             } catch (NadException e) {
-                logger.error(
-                        "Error requesting input source name information from the NAD device @{}, check for connection issues.  Error: {}",
-                        connection.getConnectionName(), e.getLocalizedMessage());
+                logger.debug("Requesting input names from NAD device @{} failed: {}", connection.getConnectionName(),
+                        e.getMessage());
             }
             if (sendSourceQuery) {
                 // Run once more after the device has answered the source queries, without blocking a shared thread
@@ -182,9 +175,7 @@ public class NadPopulateInputs {
      * Method to start the populateInputs thread
      */
     public void startPi() {
-        if (logger.isDebugEnabled()) {
-            logger.debug("PopulateInputs started...");
-        }
+        logger.debug("PopulateInputs started...");
         synchronized (this) {
             isStopped = false;
         }
@@ -209,9 +200,7 @@ public class NadPopulateInputs {
      * Method to stop the populateInputs thread
      */
     public synchronized void stopPi() {
-        if (logger.isDebugEnabled()) {
-            logger.debug("PopulateInputs stopped...");
-        }
+        logger.debug("PopulateInputs stopped...");
         isStopped = true;
         ScheduledFuture<?> job = piJob;
         if (job != null) {

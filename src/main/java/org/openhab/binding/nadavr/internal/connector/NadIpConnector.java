@@ -92,9 +92,7 @@ public class NadIpConnector extends NadConnector {
 
     @Override
     public void close() {
-        if (logger.isDebugEnabled()) {
-            logger.debug("Closing IP connection");
-        }
+        logger.debug("Closing IP connection");
         super.cleanup();
         Socket clientSocket = this.clientSocket;
         if (clientSocket != null) {
@@ -105,9 +103,7 @@ public class NadIpConnector extends NadConnector {
             this.clientSocket = null;
         }
         setConnected(false);
-        if (logger.isDebugEnabled()) {
-            logger.debug("IP connection closed");
-        }
+        logger.debug("IP connection closed");
     }
 
     /**
@@ -135,9 +131,7 @@ public class NadIpConnector extends NadConnector {
         } catch (SocketTimeoutException e) {
             return 0;
         } catch (IOException e) {
-            if (logger.isDebugEnabled()) {
-                logger.debug("readInput failed: {}", e.getMessage());
-            }
+            logger.debug("readInput failed: {}", e.getMessage());
             throw new NadException("readInput failed", e);
         }
     }
