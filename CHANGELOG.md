@@ -7,6 +7,10 @@
   JmDNS, and none of the APIs changed by the openHAB 5.3 migration.
 - Thing status updates use `updateStatus(ThingStatusDetail, String)`, replacing the
   three-argument form that openHAB 5.3 deprecates for removal in 6.0. Statuses are unchanged.
+- Added the missing text for the two connection error statuses, which showed as
+  `@text/offline.comm-error-...` keys in the UI.
+- Tested on openHAB 5.3.0-SNAPSHOT (29 Nov 2026 build) with a T-778 and a C-427 tuner:
+  discovery, control, tuner presets, and going offline and back online.
 
 ## 5.2.0 - 2026-10-11
 
