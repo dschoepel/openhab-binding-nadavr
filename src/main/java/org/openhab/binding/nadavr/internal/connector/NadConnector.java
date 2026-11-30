@@ -713,6 +713,45 @@ public abstract class NadConnector {
     }
 
     /**
+     * Sends a sleep timer command: minutes from 0 (off) to 90, or a query.
+     *
+     * @param command number of minutes, or REFRESH to query
+     * @param zone zone of the sleep timer, the main zone
+     * @throws NadUnsupportedCommandTypeException if the command is not a number or REFRESH
+     * @throws NadException if sending fails
+     */
+    public void sendSleepCommand(Command command, Prefix zone) throws NadUnsupportedCommandTypeException, NadException {
+        String cmdValue;
+        if (command instanceof RefreshType) {
+            cmdValue = NAD_QUERY;
+        } else if (command instanceof DecimalType minutes) {
+            cmdValue = String.valueOf(Math.max(0, Math.min(90, minutes.intValue())));
+        } else {
+            throw new NadUnsupportedCommandTypeException("Unsupported sleep command \"" + command + "\"");
+        }
+        sendCommand(new NadMessage.MessageBuilder().prefix(zone.toString()).variable(NadCommand.SLEEP_SET.getVariable())
+                .operator(NAD_QUERY.equals(cmdValue) ? NAD_QUERY : "=")
+                .value(NAD_QUERY.equals(cmdValue) ? "" : cmdValue).build());
+    }
+
+    /**
+     * Sends an FM RDS station name query. The name can only be read.
+     *
+     * @param command REFRESH
+     * @param tuner the tuner prefix
+     * @throws NadUnsupportedCommandTypeException if the command is not REFRESH
+     * @throws NadException if sending fails
+     */
+    public void sendTunerFmRdsNameCommand(Command command, Prefix tuner)
+            throws NadUnsupportedCommandTypeException, NadException {
+        if (!(command instanceof RefreshType)) {
+            throw new NadUnsupportedCommandTypeException("The FM RDS name can only be read");
+        }
+        sendCommand(new NadMessage.MessageBuilder().prefix(tuner.toString())
+                .variable(NadCommand.TUNER_FM_RDS_NAME_QUERY.getVariable()).operator(NAD_QUERY).value("").build());
+    }
+
+    /**
      * Method to send the Model Query command to the AVR.
      *
      * @param command - MODEL_QUERY

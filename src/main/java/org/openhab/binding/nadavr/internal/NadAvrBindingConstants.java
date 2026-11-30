@@ -65,7 +65,6 @@ public class NadAvrBindingConstants {
     public static final String CHANNEL_TUNER_AM_FREQUENCY = "tuner#amFrequency";
     public static final String CHANNEL_TUNER_FM_FREQUENCY = "tuner#fmFrequency";
     public static final String CHANNEL_TUNER_FM_MUTE = "tuner#fmMute";
-    public static final String CHANNEL_TUNER_FM_BLEND = "tuner#fmBlend";
     public static final String CHANNEL_TUNER_FM_RDS_TEXT = "tuner#fmRdsText";
     public static final String CHANNEL_TUNER_FM_RDS_NAME = "tuner#fmRdsName";
     public static final String CHANNEL_TUNER_XM_CHANNEL = "tuner#xmChannel";

@@ -50,6 +50,7 @@ public class NadAvrState {
     private State tunerPreset = StringType.EMPTY;
     private State tunerPresetDetail = UnDefType.UNDEF;
     private State tunerFMRdsText = StringType.EMPTY;
+    private State tunerFMRdsName = StringType.EMPTY;
     private State tunerXMChannel = StringType.EMPTY;
     private State tunerXMChannelName = new StringType(" ");
     private State tunerXMName = new StringType(" ");
@@ -60,6 +61,7 @@ public class NadAvrState {
     // ----- Main ------
     private State mainPower = UnDefType.UNDEF;
     private State mainModel = StringType.EMPTY;
+    private State mainSleep = UnDefType.UNDEF;
     private State listeningMode = StringType.EMPTY;
     private State mute = UnDefType.UNDEF;
     private State mainVolume = DecimalType.ZERO;
@@ -154,6 +156,10 @@ public class NadAvrState {
                 return mainPower;
             case CHANNEL_MAIN_MODEL:
                 return mainModel;
+            case CHANNEL_MAIN_SLEEP:
+                return mainSleep;
+            case CHANNEL_TUNER_FM_RDS_NAME:
+                return tunerFMRdsName;
             case CHANNEL_MAIN_LISTENING_MODE:
                 return listeningMode;
             case CHANNEL_MAIN_MUTE:
@@ -339,6 +345,38 @@ public class NadAvrState {
                 break;
             default:
                 break;
+        }
+    }
+
+    /**
+     * Sets the minutes left on the sleep timer of the main zone.
+     *
+     * @param prefix zone of the reply; only the main zone has a sleep timer
+     * @param minutes minutes left, 0 when the timer is off
+     */
+    public void setSleep(String prefix, int minutes) {
+        if (ZONE1.equals(prefix)) {
+            DecimalType newVal = new DecimalType(minutes);
+            if (!newVal.equals(mainSleep)) {
+                mainSleep = newVal;
+                handler.stateChanged(CHANNEL_MAIN_SLEEP, mainSleep);
+            }
+        }
+    }
+
+    /**
+     * Sets the RDS name of the FM station the tuner is on.
+     *
+     * @param prefix source of the reply; only the tuner has an RDS name
+     * @param name station name, empty when the station sends none
+     */
+    public void setTunerFMRdsName(String prefix, String name) {
+        if (TUNER.equals(prefix)) {
+            StringType newVal = StringType.valueOf(name);
+            if (!newVal.equals(tunerFMRdsName)) {
+                tunerFMRdsName = newVal;
+                handler.stateChanged(CHANNEL_TUNER_FM_RDS_NAME, tunerFMRdsName);
+            }
         }
     }
 

@@ -531,6 +531,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 case CHANNEL_TUNER_FM_RDS_TEXT:
                     connector.sendTunerFmRdsTextCommand(command, Prefix.Tuner);
                     break;
+                case CHANNEL_TUNER_FM_RDS_NAME:
+                    connector.sendTunerFmRdsNameCommand(command, Prefix.Tuner);
+                    break;
                 case CHANNEL_TUNER_XM_CHANNEL:
                     connector.sendTunerXMChannelCommand(command, Prefix.Tuner);
                     break;
@@ -542,6 +545,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                     break;
                 case CHANNEL_MAIN_MODEL:
                     connector.sendModelQueryCommand(command, Prefix.Main);
+                    break;
+                case CHANNEL_MAIN_SLEEP:
+                    connector.sendSleepCommand(command, Prefix.Main);
                     break;
                 case CHANNEL_MAIN_LISTENING_MODE:
                     connector.sendListeningModeCommand(command, Prefix.Main);
@@ -728,6 +734,12 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                     case MODEL_NAME:
                         nadavrState.setModelName(msg.getPrefix(), msg.getValue());
                         break;
+                    case SLEEP_SET:
+                        nadavrState.setSleep(msg.getPrefix(), Integer.parseInt(msg.getValue().strip()));
+                        break;
+                    case TUNER_FM_RDS_NAME_SET:
+                        nadavrState.setTunerFMRdsName(commandPrefix, msg.getValue().strip());
+                        break;
                     case VOLUME_CONTROL_SET:
                         nadavrState.setVolumeControl(msg.getPrefix(), msg.getValue());
                         break;
@@ -857,20 +869,21 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
 
             // When adding new zone commands be sure to include in array to refresh states...
             List<NadCommand> nadZoneRefreshCmds = new ArrayList<>(
-                    Arrays.asList(NadCommand.POWER_QUERY, NadCommand.MODEL_QUERY, NadCommand.INPUT_SOURCE_QUERY,
-                            NadCommand.VOLUME_QUERY, NadCommand.LISTENING_MODE_QUERY, NadCommand.MUTE_QUERY,
-                            NadCommand.VOLUME_CONTROL_QUERY, NadCommand.VOLUME_FIXED_QUERY));
+                    Arrays.asList(NadCommand.POWER_QUERY, NadCommand.MODEL_QUERY, NadCommand.SLEEP_QUERY,
+                            NadCommand.INPUT_SOURCE_QUERY, NadCommand.VOLUME_QUERY, NadCommand.LISTENING_MODE_QUERY,
+                            NadCommand.MUTE_QUERY, NadCommand.VOLUME_CONTROL_QUERY, NadCommand.VOLUME_FIXED_QUERY));
             // Refresh zone state information
             for (NadCommand nadCmd : nadZoneRefreshCmds) {
                 if (NAD_QUERY.equals(nadCmd.getOperator())) {
                     logger.debug("------- >>> NADcmd = {}", nadCmd);
                     for (int zone = 1; zone <= config.getZoneCount(); zone++) {
-                        // Listening mode is main zone only; volume control and fixed volume are zones 2-4 only
+                        // Listening mode and sleep are main zone only; volume control and fixed volume zones 2-4
                         if (zone == 1 && (NadCommand.VOLUME_CONTROL_QUERY.equals(nadCmd)
                                 || NadCommand.VOLUME_FIXED_QUERY.equals(nadCmd))) {
                             continue;
                         }
-                        if (zone > 1 && NadCommand.LISTENING_MODE_QUERY.equals(nadCmd)) {
+                        if (zone > 1 && (NadCommand.LISTENING_MODE_QUERY.equals(nadCmd)
+                                || NadCommand.SLEEP_QUERY.equals(nadCmd))) {
                             continue;
                         }
                         String zonePrefix = zone == 1 ? Prefix.Main.toString() : "Zone" + zone;
@@ -998,8 +1011,8 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         // When adding new tuner commands be sure to include in array to refresh states...
         List<NadCommand> nadTunerRefreshCmds = new ArrayList<>(Arrays.asList(NadCommand.TUNER_BAND_QUERY,
                 NadCommand.TUNER_AM_FREQUENCY_QUERY, NadCommand.TUNER_FM_FREQUENCY_QUERY,
-                NadCommand.TUNER_FM_MUTE_QUERY, NadCommand.TUNER_FM_RDS_TEXT_QUERY, NadCommand.TUNER_PRESET_QUERY,
-                NadCommand.TUNER_XM_CHANNEL_QUERY));
+                NadCommand.TUNER_FM_MUTE_QUERY, NadCommand.TUNER_FM_RDS_TEXT_QUERY, NadCommand.TUNER_FM_RDS_NAME_QUERY,
+                NadCommand.TUNER_PRESET_QUERY, NadCommand.TUNER_XM_CHANNEL_QUERY));
 
         // Refresh tuner state information
         for (NadCommand nadTunerCmd : nadTunerRefreshCmds) {

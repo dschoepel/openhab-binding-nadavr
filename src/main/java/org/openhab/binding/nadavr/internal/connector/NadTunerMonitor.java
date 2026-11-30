@@ -34,7 +34,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The {@link NadTunerMonitor} polls the tuner with one scheduled job. It asks for the band every few seconds and,
- * while a powered-on zone listens to the tuner, for the text that goes with the band: RDS text on FM, channel, artist
+ * while a powered-on zone listens to the tuner, for the text that goes with the band: RDS text and station name on FM,
+ * channel, artist
  * and song on XM, and DLS text on DAB. Nothing is sent while the receiver is not connected.
  *
  * @author Dave J Schoepel - Initial contribution
@@ -46,6 +47,8 @@ public class NadTunerMonitor {
     private static final int FIRST_TICK_DELAY_SECONDS = 5;
     private static final int BAND_QUERY_TICKS = 5;
     private static final int RDS_QUERY_TICKS = 3;
+    // The station name only changes with the station
+    private static final int RDS_NAME_QUERY_TICKS = 10;
     private static final int XM_QUERY_TICKS = 10;
     private static final int DLS_QUERY_TICKS = 10;
 
@@ -135,8 +138,13 @@ public class NadTunerMonitor {
         if (band == null) {
             return;
         }
-        if (FM.equals(band) && (now || tick % RDS_QUERY_TICKS == 0)) {
-            send(NadCommand.TUNER_FM_RDS_TEXT_QUERY);
+        if (FM.equals(band)) {
+            if (now || tick % RDS_QUERY_TICKS == 0) {
+                send(NadCommand.TUNER_FM_RDS_TEXT_QUERY);
+            }
+            if (now || tick % RDS_NAME_QUERY_TICKS == 0) {
+                send(NadCommand.TUNER_FM_RDS_NAME_QUERY);
+            }
         } else if (XM.equals(band) && (now || tick % XM_QUERY_TICKS == 0)) {
             for (NadCommand query : XM_QUERIES) {
                 send(query);
