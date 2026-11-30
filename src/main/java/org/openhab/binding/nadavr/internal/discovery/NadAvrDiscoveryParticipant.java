@@ -1,5 +1,5 @@
-/**
- * Copyright (c) 2010-2023 Contributors to the openHAB project
+/*
+ * Copyright (c) 2010-2026 Contributors to the openHAB project
  *
  * See the NOTICE file(s) distributed with this work for additional
  * information.
@@ -15,12 +15,9 @@ package org.openhab.binding.nadavr.internal.discovery;
 import static org.openhab.binding.nadavr.internal.NadAvrBindingConstants.*;
 
 import java.net.InetAddress;
-import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
-import java.util.ListIterator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -128,7 +125,7 @@ public class NadAvrDiscoveryParticipant implements MDNSDiscoveryParticipant {
         if (thingUID != null) {
             Matcher matcher = NAD_AVR_PATTERN.matcher(qualifiedName);
             matcher.matches(); // we already know it matches, it was matched in getThingUID
-            String serial = matcher.group(3).toLowerCase();
+            String serial = matcher.group(3).toLowerCase(Locale.ROOT);
             String vendor = matcher.group(1).trim();
             String model = matcher.group(2).trim();
             if (serviceInfo.getHostAddresses().length == 0) {
@@ -181,7 +178,7 @@ public class NadAvrDiscoveryParticipant implements MDNSDiscoveryParticipant {
                 if (logger.isDebugEnabled()) {
                     logger.debug("This seems like a supported NAD A/V Receiver!");
                 }
-                String serial = matcher.group(3).toLowerCase();
+                String serial = matcher.group(3).toLowerCase(Locale.ROOT);
                 ThingTypeUID thingTypeUID = findThingType(matcher.group(2));
                 // Add the serial number to the UID to make it unique and identifiable
                 return new ThingUID(thingTypeUID, serial);
@@ -196,42 +193,19 @@ public class NadAvrDiscoveryParticipant implements MDNSDiscoveryParticipant {
     }
 
     /**
-     * Method to set the thing UID for the found device
+     * Returns the thing type for a discovered model. A NAD T-series model without its own thing type gets the generic
+     * NAD AVR thing type.
      *
-     * @param deviceModel - Device model obtained from the mDNS service info
-     * @return - A supported device UID or Unsupported if not found
+     * @param deviceModel model from the mDNS service name, e.g. "T787"
+     * @return the matching thing type, or the generic NAD AVR thing type
      */
-    private ThingTypeUID findThingType(@Nullable String deviceModel) {
-        ThingTypeUID thingTypeUID = THING_TYPE_NAD_UNSUPPORTED;
-
+    static ThingTypeUID findThingType(String deviceModel) {
         for (ThingTypeUID thingType : SUPPORTED_THING_TYPE_UIDS) {
             if (thingType.getId().equalsIgnoreCase(deviceModel)) {
                 return thingType;
             }
         }
-        if (isSupportedDeviceModel(deviceModel)) {
-            thingTypeUID = THING_TYPE_NADAVR;
-        }
-
-        return thingTypeUID;
-    }
-
-    /**
-     * Method to determine if the discovered device is supported by the binding
-     *
-     * @param deviceModel - Device mode obtained from the mDNS service info
-     * @return True of found in list of supported models and false if not
-     */
-    private boolean isSupportedDeviceModel(final @Nullable String deviceModel) {
-        boolean isSupported = false;
-        if (deviceModel != null && !deviceModel.isBlank()) {
-            List<NadModel> models = new ArrayList<NadModel>(EnumSet.allOf(NadModel.class));
-            ListIterator<NadModel> modelIterator = models.listIterator();
-            while (modelIterator.hasNext() && !isSupported) {
-                isSupported = deviceModel.equalsIgnoreCase(modelIterator.toString());
-            }
-        }
-        return isSupported;
+        return THING_TYPE_NADAVR;
     }
 
     /**
