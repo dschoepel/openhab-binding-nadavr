@@ -17,7 +17,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.nadavr.internal.nadcp.NadMessage;
 
 /**
- * The {@link NadEventListener.java} class to listens for incoming messages from the NAD device and catches diagnostic
+ * The {@link NadEventListener} listens for incoming messages from the NAD device and catches diagnostic
  * messages related to connection errors..
  *
  * @author Dave J Schoepel - Initial contribution

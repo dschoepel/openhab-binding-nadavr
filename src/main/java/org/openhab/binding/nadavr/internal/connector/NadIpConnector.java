@@ -17,6 +17,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 
@@ -34,6 +35,10 @@ import org.slf4j.LoggerFactory;
  */
 @NonNullByDefault
 public class NadIpConnector extends NadConnector {
+
+    private static final int CONNECT_TIMEOUT_MS = 5000;
+    // Short, so that the reader thread notices an interrupt quickly
+    private static final int READ_TIMEOUT_MS = 100;
 
     private final Logger logger = LoggerFactory.getLogger(NadIpConnector.class);
 
@@ -58,26 +63,28 @@ public class NadIpConnector extends NadConnector {
     @Override
     public void open() throws NadException {
         logger.debug("Opening IP connection on IP {} port {}", this.address, this.port);
+        Socket clientSocket = new Socket();
         try {
-            // Create the IP connection socket using IP address and port specified in the thing configuration
-            Socket clientSocket = new Socket(this.address, this.port);
-            clientSocket.setSoTimeout(100);
-            // Create input and output streams for the IP connection
+            clientSocket.connect(new InetSocketAddress(this.address, this.port), CONNECT_TIMEOUT_MS);
+            // Lets a silently dropped connection fail on the next send instead of never
+            clientSocket.setKeepAlive(true);
+            clientSocket.setSoTimeout(READ_TIMEOUT_MS);
             dataOut = new DataOutputStream(clientSocket.getOutputStream());
             dataIn = new DataInputStream(clientSocket.getInputStream());
-            // Create and start a thread to be used to send and receive messages with the NAD device
+            this.clientSocket = clientSocket;
             Thread thread = new NadMsgReaderThread(this, msgReaderThreadName);
+            // A blocking socket read needs its own thread; it must not keep the JVM alive
+            thread.setDaemon(true);
             setMsgReaderThread(thread);
             thread.start();
-            // Assign the new socket to this connection
-            this.clientSocket = clientSocket;
-            // Indicate connection succeeded if now errors...
             setConnected(true);
-            if (logger.isDebugEnabled()) {
-                logger.debug("IP connection opened");
-            }
+            logger.debug("IP connection opened");
         } catch (IOException | SecurityException | IllegalArgumentException e) {
-            // Connection errors forwarded on to event listeners
+            try {
+                clientSocket.close();
+            } catch (IOException closeException) {
+                logger.debug("Closing the failed connection failed: {}", closeException.getMessage());
+            }
             setConnected(false);
             throw new NadException("Opening IP connection failed", e);
         }
@@ -85,9 +92,7 @@ public class NadIpConnector extends NadConnector {
 
     @Override
     public void close() {
-        if (logger.isDebugEnabled()) {
-            logger.debug("Closing IP connection");
-        }
+        logger.debug("Closing IP connection");
         super.cleanup();
         Socket clientSocket = this.clientSocket;
         if (clientSocket != null) {
@@ -98,9 +103,7 @@ public class NadIpConnector extends NadConnector {
             this.clientSocket = null;
         }
         setConnected(false);
-        if (logger.isDebugEnabled()) {
-            logger.debug("IP connection closed");
-        }
+        logger.debug("IP connection closed");
     }
 
     /**
@@ -128,9 +131,7 @@ public class NadIpConnector extends NadConnector {
         } catch (SocketTimeoutException e) {
             return 0;
         } catch (IOException e) {
-            if (logger.isDebugEnabled()) {
-                logger.debug("readInput failed: {}", e.getMessage());
-            }
+            logger.debug("readInput failed: {}", e.getMessage());
             throw new NadException("readInput failed", e);
         }
     }

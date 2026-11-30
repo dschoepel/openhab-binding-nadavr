@@ -49,13 +49,9 @@ public class NadAvrBindingConstants {
             .collect(Collectors.toSet());
 
     // List of thing Parameter names
-    public static final String PARAMETER_ZONE_COUNT = "zoneCount";
     public static final String PARAMETER_HOST = "hostname";
-    public static final String PARAMETER_TELNET_PORT = "telnetPort";
     public static final String PARAMETER_IP_ADDRESS = "ipAddress";
     public static final String PARAMETER_MAX_ZONES = "maximumZones";
-    public static final String PARAMETER_ENABLE_PRESET_NAMES = "enablePresetNames";
-    public static final String PARAMETER_PRESET_NAMES_FILE_PATH = "presetNamesFilePath";
 
     // List of all Channel ids
 
@@ -83,7 +79,6 @@ public class NadAvrBindingConstants {
     public static final String CHANNEL_MAIN_SOURCE = "zone1#source";
     public static final String CHANNEL_MAIN_MODEL = "zone1#model";
     public static final String CHANNEL_MAIN_SLEEP = "zone1#sleep";
-    public static final String CHANNEL_MAIN_VERSION = "zone1#version";
 
     public static final String CHANNEL_ZONE2_POWER = "zone2#power";
     public static final String CHANNEL_ZONE2_VOLUME = "zone2#volume";
@@ -241,6 +236,5 @@ public class NadAvrBindingConstants {
     public static final String ZONE4 = "Zone4";
     public static final String LOCAL = "Local";
     public static final String NAD_ON = "On";
-    public static final String NAD_OFF = "Off";
     public static final String NAD_PRESET = "Preset";
 }

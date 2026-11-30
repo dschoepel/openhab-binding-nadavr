@@ -13,58 +13,35 @@
 package org.openhab.binding.nadavr.internal.state;
 
 import java.util.Arrays;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.List;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.nadavr.internal.nadcp.NadCommand;
 
 /**
- * The {@link NadTunerPresetNameList.java} class for an array that is used to store user supplied preset details
- * (band-frequency-name).
+ * The {@link NadTunerPresetNameList} holds the default tuner preset names "P01" to "P40", used when a preset has no
+ * name in the user's preset file.
  *
  * @author Dave J Schoepel - Initial contribution
  */
 @NonNullByDefault
-public class NadTunerPresetNameList {
+public final class NadTunerPresetNameList {
 
-    public static String[] presetNameList = presetNames();
+    private static final List<String> PRESET_NAMES = Arrays.stream(NadCommand.DefaultPresetNames.values())
+            .map(Enum::name).toList();
 
-    /**
-     * Initialize preset names list with default preset names
-     *
-     * @return presetNames array
-     */
-    public static String[] presetNames() {
-        Set<String> nameSet = Arrays.stream(NadCommand.DefaultPresetNames.values())
-                .map(prefix -> new String(prefix.name())).collect(Collectors.toSet());
-        String[] presetNames = nameSet.toArray(new String[nameSet.size()]);
-        Arrays.sort(presetNames);
-        return presetNames;
-    }
-
-    public static String[] getTunerPresetNameList() {
-        return presetNameList;
-    }
-
-    public static void setTunerPresetNameList(String[] sourceNameList) {
-        NadTunerPresetNameList.presetNameList = sourceNameList;
+    private NadTunerPresetNameList() {
     }
 
     public static int size() {
-        return presetNameList.length;
+        return PRESET_NAMES.size();
     }
 
-    public static void updateTunerPresetName(int index, String presetName) {
-        presetNameList[index] = presetName;
-    }
-
-    public static String getTunerPreseteName(int index) {
-        return presetNameList[index];
-    }
-
-    @Override
-    public String toString() {
-        return "TunerPresetNameList [toString()=" + super.toString() + "]";
+    /**
+     * @param index zero-based preset index
+     * @return the default name of the preset
+     */
+    public static String getTunerPresetName(int index) {
+        return PRESET_NAMES.get(index);
     }
 }
