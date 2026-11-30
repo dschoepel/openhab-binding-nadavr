@@ -75,6 +75,8 @@ public abstract class NadConnector {
 
     protected static final byte START = (byte) 0xFE;
 
+    private static final long READER_STOP_TIMEOUT_MS = 2000;
+
     /** The output stream */
     protected @Nullable OutputStream dataOut;
 
@@ -145,9 +147,13 @@ public abstract class NadConnector {
         Thread readerThread = this.msgReaderThread;
         if (readerThread != null) {
             readerThread.interrupt();
-            try {
-                readerThread.join();
-            } catch (InterruptedException e) {
+            // A read error closes the connection from the reader thread itself, which must not wait for itself
+            if (!readerThread.equals(Thread.currentThread())) {
+                try {
+                    readerThread.join(READER_STOP_TIMEOUT_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
             this.msgReaderThread = null;
         }
