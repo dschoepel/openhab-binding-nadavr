@@ -288,24 +288,6 @@ public class NadAvrState {
                     handler.stateChanged(CHANNEL_MAIN_MODEL, this.mainModel);
                 }
                 break;
-            // case ZONE2:
-            // if (newVal != zone2Power) {
-            // this.zone2Power = newVal;
-            // handler.stateChanged(CHANNEL_ZONE2_POWER, this.zone2Power);
-            // }
-            // break;
-            // case ZONE3:
-            // if (newVal != zone3Power) {
-            // this.zone3Power = newVal;
-            // handler.stateChanged(CHANNEL_ZONE3_POWER, this.zone3Power);
-            // }
-            // break;
-            // case ZONE4:
-            // if (newVal != zone4Power) {
-            // this.zone4Power = newVal;
-            // handler.stateChanged(CHANNEL_ZONE4_POWER, this.zone4Power);
-            // }
-            // break;
             default:
                 break;
         }

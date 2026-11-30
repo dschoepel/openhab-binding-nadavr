@@ -12,8 +12,6 @@
  */
 package org.openhab.binding.nadavr.internal;
 
-import java.math.BigDecimal;
-
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
 /**
@@ -24,84 +22,28 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 @NonNullByDefault
 public class NadAvrConfiguration {
 
-    /**
-     * The refresh interval in seconds for the NAD A/V Receiver
-     */
-    public int refreshInterval = 0; // 0=default (disabled)
+    /** Seconds between full state refreshes, 0 to refresh only on connect */
+    public int refreshInterval = 0;
 
-    /**
-     * The IP Address for the NAD A/V Receiver
-     */
     public String ipAddress = "";
 
-    /**
-     * The telnet port used for connecting the telnet session for the NAD A/V Receiver
-     */
     public int telnetPort = 23;
 
-    /**
-     * Enable user defined external tuner preset name detail file
-     *
-     * @return enable NadPreset Names
-     */
-    public boolean enablePresetNames = false;
+    /** Number of zones to show channels for, from 1 to the maximum of the model */
+    public int zoneCount = 1;
 
-    /**
-     * Path including file name to user defined tuner preset name details file
-     */
-    public String presetNamesFilePath = "";
-
-    // Default zone count
-    private Integer zoneCount = 4;
-
-    // Enable Tuner support
     public boolean enableTunerSupport = false;
 
-    // Default maximum volume
-    public static final BigDecimal MAX_VOLUME = new BigDecimal("19");
+    /** Read the tuner preset names from the file at {@link #presetNamesFilePath} */
+    public boolean enablePresetNames = false;
 
-    private BigDecimal mainVolumeMax = MAX_VOLUME;
-
-    /**
-     * @return zoneCount to be used to dynamically configure the zone channels for the NAD AVR thing
-     */
-    public int getRefreshInterval() {
-        return refreshInterval;
-    }
-
-    /**
-     * @return zoneCount to be used to dynamically configure the zone channels for the NAD AVR thing
-     */
-    public int getZoneCount() {
-        return zoneCount;
-    }
-
-    /**
-     * @return zoneCount to be used to dynamically configure the zone channels for the NAD AVR thing
-     */
-    public boolean getEnableTunerSupport() {
-        return enableTunerSupport;
-    }
-
-    /**
-     * @return enablePresetNames true if a file has been provided for the tuner preset names assigned to the numeric
-     *         preset numbers
-     */
-    public boolean arePresetNamesEnabled() {
-        return enablePresetNames;
-    }
-
-    /**
-     * @return presetNamesFilePath for xml file that defines the tuner preset details
-     */
-    public String getPresetNamesFilePath() {
-        return presetNamesFilePath;
-    }
+    /** Preset names file; a relative path is resolved against the openHAB configuration folder */
+    public String presetNamesFilePath = "";
 
     @Override
     public String toString() {
-        return "NadAvrConfiguration [ipAddress=" + ipAddress + ", telnetPort=" + telnetPort + ", enablePresetNames="
-                + enablePresetNames + ", presetNamesFilePath=" + presetNamesFilePath + ", zoneCount=" + zoneCount
-                + ", enableTunerSupport=" + enableTunerSupport + ", mainVolumeMax=" + mainVolumeMax + "]";
+        return "NadAvrConfiguration [ipAddress=" + ipAddress + ", telnetPort=" + telnetPort + ", refreshInterval="
+                + refreshInterval + ", zoneCount=" + zoneCount + ", enableTunerSupport=" + enableTunerSupport
+                + ", enablePresetNames=" + enablePresetNames + ", presetNamesFilePath=" + presetNamesFilePath + "]";
     }
 }

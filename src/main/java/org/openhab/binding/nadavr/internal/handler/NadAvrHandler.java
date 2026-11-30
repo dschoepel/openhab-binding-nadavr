@@ -127,9 +127,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      */
     @Override
     public void initialize() {
-        if (logger.isDebugEnabled()) {
-            logger.debug("Start initializing handler for thing {}", getThing().getUID());
-        }
+        logger.debug("Start initializing handler for thing {}", getThing().getUID());
 
         // Get configuration settings
         config = getConfigAs(NadAvrConfiguration.class);
@@ -138,7 +136,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         if (!checkConfiguration(config)) {
             return;
         } else {
-            logger.info("nadavr:NadHandler using configuration: {}", config.toString());
+            logger.debug("Using configuration: {}", config);
         }
 
         /* Set up number of zones specified for this thing in the configuration */
@@ -174,27 +172,15 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         if (config.enableTunerSupport) {
             tunerMonitor.start();
         }
-        if (logger.isDebugEnabled()) {
-            logger.debug("Finished initializing handler for thing {}", getThing().getUID());
-        }
+        logger.debug("Finished initializing handler for thing {}", getThing().getUID());
 
         if (config.refreshInterval > 0) {
             // To be sure this job is not running try to cancel it before starting a new one
             cancelRequestDeviceDetailsJob();
             // Start state refresh updater
             requestDeviceDetailsJob = scheduler.scheduleWithFixedDelay(() -> {
-                try {
-                    if (logger.isDebugEnabled()) {
-                        logger.debug("Send item state requests to NAD Receiver @{}", connector.getConnectionName());
-                    }
-                    requestDeviceDetails();
-                } catch (LinkageError e) {
-                    logger.warn("Failed to send item state refresh requests to NAD Receiver @{}. Cause: {}",
-                            connector.getConnectionName(), e.getMessage());
-                } catch (Exception ex) {
-                    logger.warn("Exception in item state refresh Thread NAD Receiver @{}. Cause: {}",
-                            connector.getConnectionName(), ex.getMessage());
-                }
+                logger.debug("Send item state requests to NAD Receiver @{}", connector.getConnectionName());
+                requestDeviceDetails();
             }, config.refreshInterval, config.refreshInterval, TimeUnit.SECONDS);
         }
     }
@@ -210,9 +196,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      */
     @Override
     public void dispose() {
-        if (logger.isDebugEnabled()) {
-            logger.debug("Disposing handler for thing {}", getThing().getUID());
-        }
+        logger.debug("Disposing handler for thing {}", getThing().getUID());
         // Stop everything that could reopen the connection or send on it before closing it
         cancelConnectionJob();
         cancelRequestDeviceDetailsJob();
@@ -240,27 +224,24 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         }
         // Check that zone count is within the supported range 1 - max zones for this model
         int maxZones = getMaxZonesForModel(thing.getThingTypeUID().getId());
-        if (config.getZoneCount() < 1 || config.getZoneCount() > maxZones) {
+        if (config.zoneCount < 1 || config.zoneCount > maxZones) {
             updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
                     "This binding supports 1 to " + maxZones + " zones. Please update the zone count.");
             return false;
         }
 
-        if (logger.isDebugEnabled()) {
-            logger.debug("enableTunerSupport is {}", config.enableTunerSupport);
-        }
+        logger.debug("enableTunerSupport is {}", config.enableTunerSupport);
 
         // The preset file is read once here; the presets are kept until the next initialize
         nadavrState.setTunerPresets(Map.of());
-        if (config.arePresetNamesEnabled() && config.enableTunerSupport) {
-            if (config.getPresetNamesFilePath().isBlank()) {
+        if (config.enablePresetNames && config.enableTunerSupport) {
+            if (config.presetNamesFilePath.isBlank()) {
                 updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
                         "Preset names are enabled, but no tuner preset file is set.");
                 return false;
             }
             try {
-                nadavrState.setTunerPresets(
-                        NadTunerPresets.load(NadTunerPresets.resolve(config.getPresetNamesFilePath())));
+                nadavrState.setTunerPresets(NadTunerPresets.load(NadTunerPresets.resolve(config.presetNamesFilePath)));
             } catch (NadException | InvalidPathException e) {
                 updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
                 return false;
@@ -314,7 +295,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      */
     private void configureZoneChannels(NadAvrConfiguration config) {
         logger.debug("Configuring zone channels");
-        Integer zoneCount = config.getZoneCount();
+        Integer zoneCount = config.zoneCount;
         // current zone channels
         ArrayList<Channel> channels = new ArrayList<>(this.getThing().getChannels());
         boolean channelsUpdated = false;
@@ -356,9 +337,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 }
                 channelsUpdated = true;
             } else {
-                if (logger.isDebugEnabled()) {
-                    logger.debug("No zone channels have been added");
-                }
+                logger.debug("No zone channels have been added");
             }
         } else {
             channelsToRemove.addAll(ZONE2_CHANNEL_TYPES.entrySet());
@@ -371,20 +350,14 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         if (!channelsToRemove.isEmpty()) {
             for (Entry<String, ChannelTypeUID> entry : channelsToRemove) {
                 if (channels.removeIf(c -> (entry.getKey()).equals(c.getUID().getId()))) {
-                    if (logger.isDebugEnabled()) {
-                        logger.debug("Removed channel {}", entry.getKey());
-                    }
+                    logger.debug("Removed channel {}", entry.getKey());
                 } else {
-                    if (logger.isDebugEnabled()) {
-                        logger.debug("Could NOT remove channel {}", entry.getKey());
-                    }
+                    logger.debug("Could NOT remove channel {}", entry.getKey());
                 }
             }
             channelsUpdated = true;
         } else {
-            if (logger.isDebugEnabled()) {
-                logger.debug("No zone channels have been removed");
-            }
+            logger.debug("No zone channels have been removed");
         }
         // update Thing if channels changed
         if (channelsUpdated) {
@@ -397,9 +370,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      * or send diagnostic messages to troubleshoot.
      */
     private void scheduleConnectionJob() {
-        if (logger.isDebugEnabled()) {
-            logger.debug("Scheduling connection job");
-        }
+        logger.debug("Scheduling connection job");
         // Make sure there is no active connection
         cancelConnectionJob();
         checksUntilReconnect = 0;
@@ -482,13 +453,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
             // Send commands to Receiver to initialize channel states
             requestDeviceDetails();
         } catch (NadException e) {
-            if (logger.isDebugEnabled()) {
-                logger.debug("openConnection() failed", e);
-            }
+            logger.debug("openConnection() failed", e);
         }
-        if (logger.isDebugEnabled()) {
-            logger.debug("openConnection(): {}", connector.isConnected() ? "connected" : "disconnected");
-        }
+        logger.debug("openConnection(): {}", connector.isConnected() ? "connected" : "disconnected");
         return connector.isConnected();
     }
 
@@ -498,9 +465,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
     private synchronized void closeConnection() {
         connector.close();
         connector.removeEventListener(this);
-        if (logger.isDebugEnabled()) {
-            logger.debug("closeConnection(): disconnected");
-        }
+        logger.debug("closeConnection(): disconnected");
     }
 
     /**
@@ -652,12 +617,10 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                     throw new NadUnsupportedCommandTypeException();
             }
         } catch (NadUnsupportedCommandTypeException e) {
-            if (logger.isDebugEnabled()) {
-                logger.debug("Unsupported Command {} for channel {}", command, channelUID.getId());
-            }
+            logger.debug("Unsupported Command {} for channel {}", command, channelUID.getId());
         } catch (NadException e) {
-            logger.error("Sending command to channel \"{}\" failed.  Error: {}", channelUID.getId(),
-                    e.getLocalizedMessage());
+            // A lost connection is reported by the reader thread or the connection check
+            logger.debug("Sending command {} to channel {} failed: {}", command, channelUID.getId(), e.getMessage());
         }
     }
 
@@ -666,9 +629,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      */
     @Override
     public void receivedMessage(NadMessage msg) {
-        if (logger.isDebugEnabled()) {
-            logger.debug("Received status update from NAD Device @{}: data={}", connector.getConnectionName(), msg);
-        }
+        logger.debug("Received status update from NAD Device @{}: data={}", connector.getConnectionName(), msg);
         // Connection is live, set status to ONLINE if it is not already set
         if (!ThingStatus.ONLINE.equals(thing.getStatus())) {
             updateStatus(ThingStatus.ONLINE);
@@ -680,9 +641,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         } catch (IllegalArgumentException ex) {
             // Some messages are not configured/supported in this binding and are simply ignored. Use debug to see them.
             // The NaDCommand.java class defines the messages recognized by this binding //
-            if (logger.isDebugEnabled()) {
-                logger.debug("Received unknown status update from NAD Device @{}: data={}", config.ipAddress, msg);
-            }
+            logger.debug("Received unknown status update from NAD Device @{}: data={}", config.ipAddress, msg);
             return;
         }
         try {
@@ -731,9 +690,6 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         }
                         break;
                     }
-                    // case POWER_SET:
-                    // nadavrState.setPower(msg.getPrefix(), NAD_ON.equalsIgnoreCase(msg.getValue()));
-                    // break;
                     case MODEL_NAME:
                         nadavrState.setModelName(msg.getPrefix(), msg.getValue());
                         break;
@@ -765,7 +721,6 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         break;
                     case TUNER_BAND_SET:
                         nadavrState.setTunerBand(commandPrefix, msg.getValue().toString());
-                        // refreshTunerDetails();
                         break;
                     case TUNER_FM_FREQUENCY_SET:
                         BigDecimal fmFrequency = new BigDecimal(msg.getValue());
@@ -824,10 +779,10 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         break;
                 }
             }
-        } catch (Exception ex) {
-            // Highlight invalid messages
-            logger.warn("Exception in receivedMessage for NAD Device @{}. Cause: {}, message received: {}",
-                    connector.getConnectionName(), ex.getMessage(), msg);
+        } catch (NumberFormatException | IndexOutOfBoundsException e) {
+            // A value the binding cannot use, e.g. a source number it does not know
+            logger.debug("Ignoring message {} from NAD device @{}: {}", msg, connector.getConnectionName(),
+                    e.getMessage());
         }
     }
 
@@ -837,13 +792,10 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
     private void requestDeviceDetails() {
         // Sends a series of state query commands over the connection
         int temp = getNumberOfInputSources(thing.getThingTypeUID().getId());
-        if (logger.isDebugEnabled()) {
-            logger.debug("NADAvrHandler - checkStatus() started.... connector is started = {}, numberOfInputs {}",
-                    connector.isConnected(), temp);
-        }
+        logger.debug("NADAvrHandler - checkStatus() started.... connector is started = {}, numberOfInputs {}",
+                connector.isConnected(), temp);
         // Start a one-shot thread to send the queries to the Receiver
         if (connector.isConnected()) {
-            // scheduler.execute(() -> {
             // Initialize message with default "Main.Power=?" command
             NadMessage queryCmd = new NadMessage.MessageBuilder().prefix(Prefix.Main.toString())
                     .variable(NadCommand.POWER_QUERY.getVariable().toString())
@@ -861,9 +813,8 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                     try {
                         connector.sendCommand(queryCmd);
                     } catch (NadException e) {
-                        logger.error(
-                                "Error requesting source name refresh from the NAD device @{}, check for connection issues.  Error: {}",
-                                connector.getConnectionName(), e.getLocalizedMessage());
+                        logger.debug("Requesting {} from NAD device @{} failed: {}", "source names",
+                                connector.getConnectionName(), e.getMessage());
 
                     }
                 }
@@ -882,7 +833,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
             for (NadCommand nadCmd : nadZoneRefreshCmds) {
                 if (NAD_QUERY.equals(nadCmd.getOperator())) {
                     logger.debug("------- >>> NADcmd = {}", nadCmd);
-                    for (int zone = 1; zone <= config.getZoneCount(); zone++) {
+                    for (int zone = 1; zone <= config.zoneCount; zone++) {
                         // Listening mode and sleep are main zone only; volume control and fixed volume zones 2-4
                         if (zone == 1 && (NadCommand.VOLUME_CONTROL_QUERY.equals(nadCmd)
                                 || NadCommand.VOLUME_FIXED_QUERY.equals(nadCmd))) {
@@ -899,9 +850,8 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         try {
                             connector.sendCommand(queryCmd);
                         } catch (NadException e1) {
-                            logger.error(
-                                    "Error requesting zone state information from the NAD device @{}, check for connection issues.  Error: {}",
-                                    connector.getConnectionName(), e1.getLocalizedMessage());
+                            logger.debug("Requesting {} from NAD device @{} failed: {}", "zone states",
+                                    connector.getConnectionName(), e1.getMessage());
 
                         }
                     }
@@ -954,7 +904,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      */
     private void populateTunerPresets() {
         List<StateOption> options = new ArrayList<>();
-        if (config.arePresetNamesEnabled()) {
+        if (config.enablePresetNames) {
             /* Build list of preset names to be used by Tuner Preset channel */
             for (int i = 1; i <= NadTunerPresetNameList.size(); i++) {
                 /* Build key used for preset name to be located in the preset names file */
@@ -1029,9 +979,8 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 try {
                     connector.sendCommand(queryCmd);
                 } catch (NadException e) {
-                    logger.error(
-                            "Error requesting tuner state information from the NAD device @{}, check for connection issues.  Error: {}",
-                            connector.getConnectionName(), e.getLocalizedMessage());
+                    logger.debug("Requesting {} from NAD device @{} failed: {}", "tuner states",
+                            connector.getConnectionName(), e.getMessage());
                 }
             }
         }

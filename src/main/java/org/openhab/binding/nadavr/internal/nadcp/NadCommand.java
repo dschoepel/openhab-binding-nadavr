@@ -44,13 +44,6 @@ public enum NadCommand {
     SOURCE_NAME("", "Name", "=", "%s"),
     INPUT_SOURCE_QUERY("", "Source", "?", ""),
     SOURCE_SET("", "Source", "=", "%s"),
-    TEMP_PSU("", "Temp.PSU", "=", "%s"),
-    TEMP_FRONT("", "Temp.Front", "=", "%s"),
-    TEMP_CENTER("", "Temp.Center", "=", "%s"),
-    TEMP_BACK("", "Temp.Back", "=", "%s"),
-    TEMP_SURROUND("", "Temp.Surround", "=", "%s"),
-    TEMP_HEIGHT("", "Temp.Height", "=", "%s"),
-    FAN_STATUS("", "Fan.Status", "=", "%s"),
     TUNER_FM_MUTE_QUERY("", "FM.Mute", "?", ""),
     TUNER_FM_MUTE_SET("", "FM.Mute", "=", "%s"),
     // Not in NAD's C427 command list, but the C427 answers it
@@ -248,17 +241,6 @@ public enum NadCommand {
     public String getValue() {
         return value;
     }
-
-    // /**
-    // * @param prefix
-    // * @param baseCommand
-    // * @return
-    // * @throws IllegalArgumentException
-    // */
-    // public static NadCommand getCommandForPrefix(Prefix prefix, NadCommand baseCommand)
-    // throws IllegalArgumentException {
-    // return NadCommand.valueOf(prefix.toString() + "." + baseCommand);
-    // }
 
     /**
      * Method to determine if the command received from the NAD device is supported

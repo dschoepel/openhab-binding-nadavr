@@ -169,7 +169,7 @@ public class NadTunerMonitor {
         if (mainOnTuner && isOn(CHANNEL_MAIN_POWER)) {
             return true;
         }
-        int zoneCount = config.getZoneCount();
+        int zoneCount = config.zoneCount;
         return (zoneCount >= 2 && isOnTuner(CHANNEL_ZONE2_SOURCE, CHANNEL_ZONE2_POWER))
                 || (zoneCount >= 3 && isOnTuner(CHANNEL_ZONE3_SOURCE, CHANNEL_ZONE3_POWER))
                 || (zoneCount >= 4 && isOnTuner(CHANNEL_ZONE4_SOURCE, CHANNEL_ZONE4_POWER));

@@ -32,8 +32,6 @@ import org.openhab.binding.nadavr.internal.nadcp.NadCommand.Prefix;
 import org.openhab.binding.nadavr.internal.nadcp.NadMessage;
 import org.openhab.binding.nadavr.internal.nadcp.NadProtocol;
 import org.openhab.binding.nadavr.internal.nadcp.NadUnsupportedCommandTypeException;
-import org.openhab.binding.nadavr.internal.state.NadAvrState;
-import org.openhab.binding.nadavr.internal.state.NadAvrStateChangedListener;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.IncreaseDecreaseType;
 import org.openhab.core.library.types.OnOffType;
@@ -41,7 +39,6 @@ import org.openhab.core.library.types.PercentType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
-import org.openhab.core.types.State;
 import org.openhab.core.util.HexUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,25 +53,11 @@ public abstract class NadConnector {
 
     private final Logger logger = LoggerFactory.getLogger(NadConnector.class);
 
-    private NadAvrStateChangedListener stateChangedListener = new NadAvrStateChangedListener() {
-        @Override
-        public void stateChanged(String channelID, State state) {
-        }
-
-        @Override
-        public void connectionError(String errorMessage) {
-        }
-    };
-
     private static final BigDecimal VOLUME_RANGE = new BigDecimal("118");
     private static final BigDecimal VOLUME_DB_MIN = new BigDecimal("-99");
     private static final BigDecimal ONE_HUNDRED = new BigDecimal("100");
 
-    protected NadAvrState state = new NadAvrState(stateChangedListener);
-
     public static final byte[] READ_ERROR = "read_error".getBytes(StandardCharsets.US_ASCII);
-
-    protected static final byte START = (byte) 0xFE;
 
     private static final long READER_STOP_TIMEOUT_MS = 2000;
 
@@ -239,9 +222,7 @@ public abstract class NadConnector {
         } catch (IOException e) {
             throw new NadException("Send command \"" + msg.toString() + "\" failed", e);
         }
-        if (logger.isDebugEnabled()) {
-            logger.debug("Send command \"{}\" succeeded.", msg.toString());
-        }
+        logger.debug("Send command \"{}\" succeeded.", msg.toString());
     }
 
     /**
@@ -268,9 +249,7 @@ public abstract class NadConnector {
      * @param incomingMessage - the message received from the NAD device
      */
     public void handleIncomingMessage(byte[] incomingMessage) {
-        if (logger.isDebugEnabled()) {
-            logger.debug("handleIncomingMessage: bytes {}", HexUtils.bytesToHex(incomingMessage));
-        }
+        logger.debug("handleIncomingMessage: bytes {}", HexUtils.bytesToHex(incomingMessage));
         // Check for errors
         if (READ_ERROR == incomingMessage) {
             sendConnectionErrorEvent("Reading from the NAD device failed");
@@ -534,7 +513,7 @@ public abstract class NadConnector {
         } else if (command == IncreaseDecreaseType.DECREASE) {
             cmdValue += "-";
         } else if (command instanceof DecimalType) {
-            cmdValue = toDenonFloatValue(((DecimalType) command));
+            cmdValue = toNadFloatValue((DecimalType) command);
         } else {
             String message = "Send FM Frequency command to \"" + tuner
                     + "\", encountered an unsupported command value of \"" + cmdValue + "\"!";
@@ -851,16 +830,7 @@ public abstract class NadConnector {
         }
     }
 
-    // public void sendVolumeDbCommand(Command command, Prefix zone)
-    // throws NadUnsupportedCommandTypeException, NadException {
-    // Command dbCommand = command;
-    // if (dbCommand instanceof PercentType) {
-    // throw new NadUnsupportedCommandTypeException();
-    // }
-    // sendVolumeCommand(dbCommand, zone);
-    // }
-
-    protected String toDenonFloatValue(DecimalType number) {
+    protected String toNadFloatValue(DecimalType number) {
         String dbString = String.valueOf(number.floatValue());
         return dbString;
     }
@@ -881,15 +851,8 @@ public abstract class NadConnector {
      * @param message - received from the NAD device
      */
     private void sendMessageEvent(NadMessage message) {
-        // send message to all event listeners
-        try {
-            for (NadEventListener listener : listeners) {
-                listener.receivedMessage(message);
-            }
-        } catch (Exception e) {
-            if (logger.isDebugEnabled()) {
-                logger.debug("Event listener invoking error: {}", e.getMessage());
-            }
+        for (NadEventListener listener : listeners) {
+            listener.receivedMessage(message);
         }
     }
 
@@ -899,15 +862,8 @@ public abstract class NadConnector {
      * @param errorMsg - error details to be sent to listener
      */
     private void sendConnectionErrorEvent(@Nullable String errorMsg) {
-        // send error message to all event listeners
-        try {
-            for (NadEventListener listener : listeners) {
-                listener.connectionError(errorMsg);
-            }
-        } catch (Exception ex) {
-            if (logger.isDebugEnabled()) {
-                logger.debug("Event listener invoking error: {}", ex.getMessage());
-            }
+        for (NadEventListener listener : listeners) {
+            listener.connectionError(errorMsg);
         }
     }
 }
