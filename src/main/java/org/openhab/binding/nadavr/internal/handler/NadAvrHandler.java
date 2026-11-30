@@ -18,10 +18,8 @@ import java.math.BigDecimal;
 import java.nio.file.InvalidPathException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -32,6 +30,7 @@ import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.nadavr.internal.NadAvrConfiguration;
 import org.openhab.binding.nadavr.internal.NadException;
 import org.openhab.binding.nadavr.internal.NadModel;
+import org.openhab.binding.nadavr.internal.connector.NadConnector;
 import org.openhab.binding.nadavr.internal.connector.NadEventListener;
 import org.openhab.binding.nadavr.internal.connector.NadIpConnector;
 import org.openhab.binding.nadavr.internal.connector.NadTunerMonitor;
@@ -49,13 +48,13 @@ import org.openhab.binding.nadavr.internal.xml.NadTunerPresets;
 import org.openhab.core.library.types.OnOffType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.thing.Channel;
+import org.openhab.core.thing.ChannelGroupUID;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.binding.BaseThingHandler;
-import org.openhab.core.thing.binding.builder.ChannelBuilder;
-import org.openhab.core.thing.type.ChannelTypeUID;
+import org.openhab.core.thing.binding.ThingHandlerCallback;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.State;
 import org.openhab.core.types.StateOption;
@@ -140,7 +139,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         }
 
         /* Set up number of zones specified for this thing in the configuration */
-        configureZoneChannels(config);
+        configureZoneChannels();
 
         if (config.enableTunerSupport) {
             /* Set the Tuner Preset option values, if active, update with the user provided preset descriptions */
@@ -157,15 +156,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         /* Start the IP connection to the NAD device */
         scheduleConnectionJob();
 
-        // Start thread to populate names for the Source Input numbers
-        if (!populateInputs.isRunning()) {
-            int numberOfInputSources = getNumberOfInputSources(thing.getThingTypeUID().getId());
-            if (numberOfInputSources > 0) {
-                populateInputs = new NadPopulateInputs(thing.getUID(), config, connector, stateDescriptionProvider,
-                        sourceNames, true, numberOfInputSources, scheduler);
-                populateInputs.startPi();
-            }
-        } // end if populatInputs
+        // Reads the input names once the device is verified, see onDeviceVerified()
+        populateInputs = new NadPopulateInputs(thing.getUID(), config, connector, stateDescriptionProvider, sourceNames,
+                true, getNumberOfInputSources(), scheduler);
 
         // Start thread to capture state of the tuner input and capture RDS Stream if band is FM
         tunerMonitor = new NadTunerMonitor(connector, config, nadavrState, scheduler);
@@ -208,6 +201,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         populateInputs.stopPi();
         tunerMonitor.stop();
         closeConnection();
+        stateDescriptionProvider.removeOptions(thing.getUID());
         super.dispose();
     }
 
@@ -219,14 +213,14 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      */
     public boolean checkConfiguration(NadAvrConfiguration config) {
         if (config.ipAddress.isBlank()) {
-            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "The IP address of the receiver is not set.");
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.conf-error-no-ip-address");
             return false;
         }
         // Check that zone count is within the supported range 1 - max zones for this model
-        int maxZones = getMaxZonesForModel(thing.getThingTypeUID().getId());
+        int maxZones = getMaxZones();
         if (config.zoneCount < 1 || config.zoneCount > maxZones) {
             updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
-                    "This binding supports 1 to " + maxZones + " zones. Please update the zone count.");
+                    "@text/offline.conf-error-zone-count [\"" + maxZones + "\"]");
             return false;
         }
 
@@ -236,14 +230,15 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         nadavrState.setTunerPresets(Map.of());
         if (config.enablePresetNames && config.enableTunerSupport) {
             if (config.presetNamesFilePath.isBlank()) {
-                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
-                        "Preset names are enabled, but no tuner preset file is set.");
+                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.conf-error-no-preset-file");
                 return false;
             }
             try {
                 nadavrState.setTunerPresets(NadTunerPresets.load(NadTunerPresets.resolve(config.presetNamesFilePath)));
             } catch (NadException | InvalidPathException e) {
-                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, e.getMessage());
+                String reason = String.valueOf(e.getMessage()).replace('"', '\'');
+                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR,
+                        "@text/offline.conf-error-preset-file [\"" + reason + "\"]");
                 return false;
             }
         }
@@ -251,116 +246,42 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
     }
 
     /**
-     * Method to get the maximum number of zones for the NAD thing's model. A model that is not in {@link NadModel}
-     * uses the generic thing type, which has 4 zones
-     *
-     * @param model - NAD AVR thing model number
-     * @return maximum physical zones this NAD model has
+     * @return the number of zones of the model, 4 for the generic thing type
      */
-    public int getMaxZonesForModel(String model) {
-        int maxZones = 4;
-        for (NadModel supportedModel : NadModel.values()) {
-            if (supportedModel.getId().equals(model)) {
-                maxZones = supportedModel.getMaxZones();
-            }
-        }
-        return maxZones;
+    private int getMaxZones() {
+        NadModel model = NadModel.find(thing.getThingTypeUID().getId());
+        return model != null ? model.getMaxZones() : 4;
     }
 
     /**
-     * Method to retrieve the number of input sources for a given NAD Model, {@link NadPopulateInputs} uses
-     * this number to update the input source channels for the NAD device zones
-     *
-     * @param model - NAD Model name to lookup the number of input sources
-     * @return numberOfInputSources available on the given NAD Model
+     * @return the number of inputs of the model, 10 for the generic thing type
      */
-    public int getNumberOfInputSources(String model) {
-        /* Default number of input sources */
-        int numberOfInputSources = 8;
-        for (NadModel supportedModel : NadModel.values()) {
-            if (supportedModel.getId().equals(model)) {
-                numberOfInputSources = supportedModel.getNumberOfInputSources();
-            }
-        }
-        return numberOfInputSources;
+    private int getNumberOfInputSources() {
+        NadModel model = NadModel.find(thing.getThingTypeUID().getId());
+        return model != null ? model.getNumberOfInputSources() : 10;
     }
 
     /**
-     * Method to configure the number of zone channels for the NAD AV Receiver. This can be
-     * specified on the thing configuration "zoneCount" between 1 and the max number of zones allowed
-     * for the model. Channels will be dynamically added or removed depending increasing or decreasing the
-     * zoneCount.
-     *
-     * @param config NAD AV Receiver thing configuration settings
+     * Shows the channel groups of the zones up to the configured zone count. The groups of higher zones are removed,
+     * and groups removed earlier are created again from the thing type when the zone count goes up.
      */
-    private void configureZoneChannels(NadAvrConfiguration config) {
-        logger.debug("Configuring zone channels");
-        Integer zoneCount = config.zoneCount;
-        // current zone channels
-        ArrayList<Channel> channels = new ArrayList<>(this.getThing().getChannels());
-        boolean channelsUpdated = false;
-        // construct a set with the existing channel type UIDs, to quickly check
-        Set<String> currentChannels = new HashSet<>();
-        channels.forEach(channel -> currentChannels.add(channel.getUID().getId()));
-        // Initialize empty List to hold channels to be removed
-        Set<Entry<String, ChannelTypeUID>> channelsToRemove = new HashSet<>();
-        // Process of adding or removing zones based on number set in the thing configuration
-        if (zoneCount > 1) {
-            // add channels for zone 2
-            List<Entry<String, ChannelTypeUID>> channelsToAdd = new ArrayList<>(ZONE2_CHANNEL_TYPES.entrySet());
-            if (zoneCount > 2) {
-                // add channels for zone 3
-                channelsToAdd.addAll(ZONE3_CHANNEL_TYPES.entrySet());
-                if (zoneCount > 3) {
-                    // add channels for zone 4 (more zones currently not supported)
-                    channelsToAdd.addAll(ZONE4_CHANNEL_TYPES.entrySet());
-                } else {
-                    channelsToRemove.addAll(ZONE4_CHANNEL_TYPES.entrySet());
-                }
-            } else {
-                channelsToRemove.addAll(ZONE3_CHANNEL_TYPES.entrySet());
-                channelsToRemove.addAll(ZONE4_CHANNEL_TYPES.entrySet());
+    private void configureZoneChannels() {
+        ThingHandlerCallback callback = getCallback();
+        List<Channel> channels = new ArrayList<>(thing.getChannels());
+        boolean changed = false;
+        for (int zone = 2; zone <= getMaxZones(); zone++) {
+            String groupId = "zone" + zone;
+            boolean present = channels.stream().anyMatch(channel -> groupId.equals(channel.getUID().getGroupId()));
+            if (zone > config.zoneCount && present) {
+                channels.removeIf(channel -> groupId.equals(channel.getUID().getGroupId()));
+                changed = true;
+            } else if (zone <= config.zoneCount && !present && callback != null) {
+                callback.createChannelBuilders(new ChannelGroupUID(thing.getUID(), groupId), ZONE_GROUP_TYPE)
+                        .forEach(builder -> channels.add(builder.build()));
+                changed = true;
             }
-            // filter out the already existing channels
-            channelsToAdd.removeIf(c -> currentChannels.contains(c.getKey()));
-            // add the channels that were not yet added
-            if (!channelsToAdd.isEmpty()) {
-                for (Entry<String, ChannelTypeUID> entry : channelsToAdd) {
-                    String itemType = CHANNEL_ITEM_TYPES.get(entry.getKey());
-                    String itemLabel = CHANNEL_ITEM_LABELS.get(entry.getKey());
-                    if (itemLabel != null) {
-                        Channel channel = ChannelBuilder
-                                .create(new ChannelUID(this.getThing().getUID(), entry.getKey()), itemType)
-                                .withType(entry.getValue()).withLabel(itemLabel).build();
-                        channels.add(channel);
-                    }
-                }
-                channelsUpdated = true;
-            } else {
-                logger.debug("No zone channels have been added");
-            }
-        } else {
-            channelsToRemove.addAll(ZONE2_CHANNEL_TYPES.entrySet());
-            channelsToRemove.addAll(ZONE3_CHANNEL_TYPES.entrySet());
-            channelsToRemove.addAll(ZONE4_CHANNEL_TYPES.entrySet());
         }
-        // filter out the non-existing channels
-        channelsToRemove.removeIf(c -> !currentChannels.contains(c.getKey()));
-        // remove the channels that were not yet added
-        if (!channelsToRemove.isEmpty()) {
-            for (Entry<String, ChannelTypeUID> entry : channelsToRemove) {
-                if (channels.removeIf(c -> (entry.getKey()).equals(c.getUID().getId()))) {
-                    logger.debug("Removed channel {}", entry.getKey());
-                } else {
-                    logger.debug("Could NOT remove channel {}", entry.getKey());
-                }
-            }
-            channelsUpdated = true;
-        } else {
-            logger.debug("No zone channels have been removed");
-        }
-        // update Thing if channels changed
-        if (channelsUpdated) {
+        if (changed) {
             updateThing(editThing().withChannels(channels).build());
         }
     }
@@ -394,7 +315,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 checksUntilReconnect = RECONNECT_CHECKS;
             } else if (quietSeconds >= PROBE_AFTER_SECONDS) {
                 try {
-                    connector.sendCommand(mainPowerQuery());
+                    connector.sendCommand(NadConnector.modelQuery());
                 } catch (NadException e) {
                     logger.debug("Probing NAD device @{} failed: {}", connector.getConnectionName(), e.getMessage());
                 }
@@ -411,12 +332,6 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         if (!openConnection()) {
             updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, "@text/offline.comm-error-reconnection");
         }
-    }
-
-    private NadMessage mainPowerQuery() {
-        return new NadMessage.MessageBuilder().prefix(Prefix.Main.toString())
-                .variable(NadCommand.POWER_QUERY.getVariable()).operator(NadCommand.POWER_QUERY.getOperator())
-                .value(NadCommand.POWER_QUERY.getValue()).build();
     }
 
     /**
@@ -450,13 +365,45 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         connector.addEventListener(this);
         try {
             connector.open();
-            // Send commands to Receiver to initialize channel states
-            requestDeviceDetails();
+            // Nothing else is sent until the reply shows that this is the expected device
+            connector.sendCommand(NadConnector.modelQuery());
         } catch (NadException e) {
             logger.debug("openConnection() failed", e);
         }
         logger.debug("openConnection(): {}", connector.isConnected() ? "connected" : "disconnected");
         return connector.isConnected();
+    }
+
+    /**
+     * Checks that the device that answered the model query is the model of the thing. A different model gets the
+     * thing OFFLINE and the connection closed for good, so that no command reaches a device it was not meant for.
+     * The generic thing type accepts any NAD model.
+     *
+     * @param reportedModel model the device reported, e.g. "T778"
+     */
+    private void verifyDevice(String reportedModel) {
+        NadModel expected = NadModel.find(thing.getThingTypeUID().getId());
+        if (expected == null || expected.getId().equalsIgnoreCase(reportedModel)) {
+            logger.debug("NAD device @{} is a {}", connector.getConnectionName(), reportedModel);
+            connector.setVerified();
+            onDeviceVerified(reportedModel);
+            return;
+        }
+        logger.debug("NAD device @{} is a {}, not a {}: not using it", connector.getConnectionName(), reportedModel,
+                expected.getId());
+        cancelConnectionJob();
+        closeConnection();
+        updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "@text/offline.conf-error-wrong-model [\""
+                + config.ipAddress + "\", \"" + reportedModel + "\", \"" + expected.getId() + "\"]");
+    }
+
+    private void onDeviceVerified(String model) {
+        updateStatus(ThingStatus.ONLINE);
+        nadavrState.setModelName(ZONE1, model);
+        if (getNumberOfInputSources() > 0 && !populateInputs.isRunning()) {
+            populateInputs.startPi();
+        }
+        scheduler.execute(this::requestDeviceDetails);
     }
 
     /**
@@ -473,6 +420,10 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      */
     @Override
     public void handleCommand(ChannelUID channelUID, Command command) {
+        if (!connector.isVerified()) {
+            logger.debug("Ignoring command {} for channel {}: the device is not verified", command, channelUID.getId());
+            return;
+        }
         try {
             switch (channelUID.getId()) {
                 /**
@@ -627,9 +578,13 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
     @Override
     public void receivedMessage(NadMessage msg) {
         logger.debug("Received status update from NAD Device @{}: data={}", connector.getConnectionName(), msg);
-        // Connection is live, set status to ONLINE if it is not already set
-        if (!ThingStatus.ONLINE.equals(thing.getStatus())) {
-            updateStatus(ThingStatus.ONLINE);
+        if (!connector.isVerified()) {
+            // Until the device is verified, its messages could come from another device: only the model is read
+            if (ZONE1.equals(msg.getPrefix()) && NadCommand.MODEL_NAME.getVariable().equals(msg.getVariable())
+                    && NAD_EQUALS_OPERATOR.equals(msg.getOperator())) {
+                verifyDevice(msg.getValue().strip());
+            }
+            return;
         }
         // Initialize receivedCommand before validating the NadMesage
         NadCommand receivedCommand = NadCommand.EMPTY_COMMAND;
@@ -788,7 +743,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      */
     private void requestDeviceDetails() {
         // Sends a series of state query commands over the connection
-        int temp = getNumberOfInputSources(thing.getThingTypeUID().getId());
+        int temp = getNumberOfInputSources();
         logger.debug("NADAvrHandler - checkStatus() started.... connector is started = {}, numberOfInputs {}",
                 connector.isConnected(), temp);
         // Start a one-shot thread to send the queries to the Receiver
@@ -799,7 +754,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                     .value(NadCommand.POWER_QUERY.getValue()).build();
 
             // Refresh source input names if the number of inputs are greater than zero
-            if (getNumberOfInputSources(thing.getThingTypeUID().getId()) > 0) {
+            if (getNumberOfInputSources() > 0) {
                 for (int input = 1; input <= 10; input++) {
                     String prefix = "Source" + input;
                     NadCommand nadCmd = NadCommand.SOURCE_NAME_QUERY;

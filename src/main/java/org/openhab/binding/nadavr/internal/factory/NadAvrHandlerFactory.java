@@ -23,10 +23,9 @@ import org.openhab.core.thing.ThingTypeUID;
 import org.openhab.core.thing.binding.BaseThingHandlerFactory;
 import org.openhab.core.thing.binding.ThingHandler;
 import org.openhab.core.thing.binding.ThingHandlerFactory;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * The {@link NadAvrHandlerFactory} is responsible for creating NAD AVR things and thing handlers.
@@ -37,8 +36,12 @@ import org.slf4j.LoggerFactory;
 @Component(configurationPid = "binding.nadavr", service = ThingHandlerFactory.class)
 public class NadAvrHandlerFactory extends BaseThingHandlerFactory {
 
-    private final Logger logger = LoggerFactory.getLogger(NadAvrHandlerFactory.class);
-    private NadAvrStateDescriptionProvider stateDescriptionProvider = new NadAvrStateDescriptionProvider();
+    private final NadAvrStateDescriptionProvider stateDescriptionProvider;
+
+    @Activate
+    public NadAvrHandlerFactory(final @Reference NadAvrStateDescriptionProvider stateDescriptionProvider) {
+        this.stateDescriptionProvider = stateDescriptionProvider;
+    }
 
     @Override
     public boolean supportsThingType(ThingTypeUID thingTypeUID) {
@@ -48,16 +51,9 @@ public class NadAvrHandlerFactory extends BaseThingHandlerFactory {
     @Override
     protected @Nullable ThingHandler createHandler(Thing thing) {
         ThingTypeUID thingTypeUID = thing.getThingTypeUID();
-        logger.debug("createHandler is comparing {} to list of supported thing types: {}", thingTypeUID,
-                SUPPORTED_THING_TYPE_UIDS);
         if (SUPPORTED_THING_TYPE_UIDS.contains(thingTypeUID)) {
             return new NadAvrHandler(thing, stateDescriptionProvider);
         }
         return null;
-    }
-
-    @Reference
-    protected void setDynamicStateDescriptionProvider(NadAvrStateDescriptionProvider provider) {
-        this.stateDescriptionProvider = provider;
     }
 }

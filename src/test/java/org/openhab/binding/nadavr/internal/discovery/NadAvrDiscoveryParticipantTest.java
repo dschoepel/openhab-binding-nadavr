@@ -17,6 +17,7 @@ import static org.hamcrest.Matchers.is;
 import static org.openhab.binding.nadavr.internal.NadAvrBindingConstants.*;
 
 import java.time.Duration;
+import java.util.Locale;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Assertions;
@@ -36,19 +37,19 @@ class NadAvrDiscoveryParticipantTest {
     void everyKnownModelHasItsOwnThingType() {
         for (NadModel model : NadModel.values()) {
             ThingTypeUID thingType = NadAvrDiscoveryParticipant.findThingType(model.getId());
-            assertThat(thingType.getId(), is(model.getId()));
+            assertThat(thingType.getId(), is(model.getId().toLowerCase(Locale.ROOT)));
         }
     }
 
     @Test
     void modelMatchIgnoresCase() {
-        assertThat(NadAvrDiscoveryParticipant.findThingType("t787").getId(), is("T787"));
+        assertThat(NadAvrDiscoveryParticipant.findThingType("t787").getId(), is("t787"));
     }
 
     @Test
     void unknownModelGetsGenericThingTypeWithoutHanging() {
         ThingTypeUID thingType = Assertions.assertTimeoutPreemptively(Duration.ofSeconds(2),
                 () -> NadAvrDiscoveryParticipant.findThingType("T758"));
-        assertThat(thingType, is(THING_TYPE_NADAVR));
+        assertThat(thingType, is(THING_TYPE_AVR));
     }
 }

@@ -22,11 +22,74 @@ because it does not use any of the Jetty or Jakarta packages that changed in 5.3
 To install, download the jar for your openHAB version from the
 [Releases](https://github.com/dschoepel/openhab-binding-nadavr/releases) page and copy it
 into your openHAB `addons` folder (for example `/usr/share/openhab/addons/`). Remove any
-older `org.openhab.binding.nadavr` jar from that folder first. Existing Things and Items
-keep working, because the binding id (`nadavr`) has not changed.
+older `org.openhab.binding.nadavr` jar from that folder first.
+Version 5.3 changes the thing type and channel ids, so Things and Items from an older version must be recreated.
+See [Upgrading from 5.2 and Earlier](#upgrading-from-52-and-earlier).
 
 To build it yourself, check out the branch for your openHAB version and run
 `mvn clean install` with the matching JDK. The jar is written to `target/`.
+
+## Upgrading from 5.2 and Earlier
+
+Version 5.3 renames the thing types and channels to the ids openHAB uses for its add-ons: lower case, with words split by hyphens.
+openHAB cannot carry Things and Items over to new ids, so recreate them:
+
+1. Note the IP address, zone count, tuner and preset settings of each NAD Thing.
+1. Delete the NAD Things. Their Items stay, but lose their links.
+1. Remove the old `org.openhab.binding.nadavr` jar from the `addons` folder, or uninstall the marketplace version, and install the new jar.
+1. Add the receivers again from the Inbox, or create them with the settings you noted.
+1. Link the Items again, or update the channel ids in `.items` files with the tables below.
+
+The preset names file keeps working as it is.
+
+The binding now checks the model of the device after each connection.
+A Thing of a specific model, such as `t778`, stays OFFLINE with a configuration error if another model answers at its IP address, and sends it nothing.
+Use the generic `avr` thing type for a NAD model without its own thing type.
+
+### Thing Types
+
+| Before | Now |
+|--------|-----|
+| `T187` | `t187` |
+| `T765` | `t765` |
+| `T775` | `t775` |
+| `T777` | `t777` |
+| `T778` | `t778` |
+| `T785` | `t785` |
+| `T787` | `t787` |
+| `C427` | `c427` |
+| `nadAvr` | `avr` |
+| `nadUnsupported` | `avr` |
+
+A Thing UID changes the same way, for example `nadavr:T778:824f2cea` becomes `nadavr:t778:824f2cea`.
+
+### Channels
+
+The channel groups keep their ids: `zone1` to `zone4` and `tuner`.
+
+| Before | Now |
+|--------|-----|
+| `volumeDB` | `volume-db` |
+| `listeningMode` | `listening-mode` |
+| `volumeFixed` | `volume-fixed` |
+| `volumeFixedDB` | `volume-fixed-db` |
+| `volumeControl` | `volume-control` |
+| `amFrequency` | `am-frequency` |
+| `fmFrequency` | `fm-frequency` |
+| `fmMute` | `fm-mute` |
+| `fmBlend` | `fm-blend` |
+| `presetDetail` | `preset-detail` |
+| `fmRdsName` | `fm-rds-name` |
+| `fmRdsText` | `fm-rds-text` |
+| `xmChannel` | `xm-channel` |
+| `xmChannelName` | `xm-channel-name` |
+| `xmName` | `xm-artist` |
+| `xmSongTitle` | `xm-song-title` |
+| `dabServiceName` | `dab-service-name` |
+| `dabDlsText` | `dab-dls-text` |
+
+These channels keep their ids: `power`, `source`, `volume`, `mute`, `sleep`, `model`, `band` and `preset`.
+The `sleep` channel is now a Number item (minutes), not a Dimmer.
 
 ## Testing
 

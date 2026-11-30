@@ -14,9 +14,7 @@ package org.openhab.binding.nadavr.internal.discovery;
 
 import static org.openhab.binding.nadavr.internal.NadAvrBindingConstants.*;
 
-import java.net.InetAddress;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -34,15 +32,13 @@ import org.openhab.core.config.discovery.mdns.MDNSDiscoveryParticipant;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingTypeUID;
 import org.openhab.core.thing.ThingUID;
-import org.osgi.service.component.ComponentContext;
-import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@link NadAvrDiscoveryParticipant} class discovers IP connected NAD devices on the local LAN connected to the
- * OpenHab server using multicast DNS.
+ * The {@link NadAvrDiscoveryParticipant} finds NAD receivers on the LAN by the telnet service they announce over
+ * mDNS.
  *
  * @author Dave J Schoepel - Initial contribution
  */
@@ -50,44 +46,22 @@ import org.slf4j.LoggerFactory;
 @Component(service = MDNSDiscoveryParticipant.class)
 public class NadAvrDiscoveryParticipant implements MDNSDiscoveryParticipant {
 
-    private Logger logger = LoggerFactory.getLogger(NadAvrDiscoveryParticipant.class);
-
-    // Service type for LAN enabled NAD receivers
     private static final String TELNET_SERVICE_TYPE = "_telnet._tcp.local.";
 
-    private boolean isAutoDiscoveryEnabled;
-    private Set<ThingTypeUID> supportedThingTypes;
-
     /**
-     * Match the serial number, vendor and model of the discovered AVR.
-     * Input is like "NAD T787 (824F01F2)._telnet._tcp.local."
-     * Vendor is group 1, Model is group 2, and Serial number (last 8 digits of MAC address)
-     * Alternate: "^([a-zA-Z]+) (T[0-9]+) \\(([^)]*)\\)\\._telnet\\._tcp\\.local\\.$"
+     * Service name of a NAD receiver, e.g. "NAD T787 (824F01F2)._telnet._tcp.local.": vendor, model and the last
+     * eight digits of the MAC address, used as serial number.
      */
-    private static final Pattern NAD_AVR_PATTERN = Pattern
+    private static final Pattern NAD_SERVICE_PATTERN = Pattern
             .compile("^(NAD) (T[0-9]+) \\(([^)]*)\\)\\._telnet\\._tcp\\.local\\.$");
 
-    private static final Pattern NAD_AVR_HOSTNAME_PATTERN = Pattern.compile("^([a-zA-Z0-9-]+)\\.local\\.$");
+    private static final Pattern HOSTNAME_PATTERN = Pattern.compile("^([a-zA-Z0-9-]+)\\.local\\.$");
 
-    public NadAvrDiscoveryParticipant() {
-        this.isAutoDiscoveryEnabled = true;
-        this.supportedThingTypes = SUPPORTED_THING_TYPE_UIDS;
-    }
-
-    @Activate
-    protected void activate(ComponentContext componentContext) {
-        if (componentContext.getProperties() != null) {
-            String autoDiscoveryPropertyValue = (String) componentContext.getProperties().get("enableAutoDiscovery");
-            if (autoDiscoveryPropertyValue != null && !autoDiscoveryPropertyValue.isEmpty()) {
-                isAutoDiscoveryEnabled = Boolean.valueOf(autoDiscoveryPropertyValue);
-            }
-        }
-        supportedThingTypes = isAutoDiscoveryEnabled ? SUPPORTED_THING_TYPE_UIDS : new HashSet<>();
-    }
+    private final Logger logger = LoggerFactory.getLogger(NadAvrDiscoveryParticipant.class);
 
     @Override
     public Set<ThingTypeUID> getSupportedThingTypeUIDs() {
-        return supportedThingTypes;
+        return SUPPORTED_THING_TYPE_UIDS;
     }
 
     @Override
@@ -97,112 +71,58 @@ public class NadAvrDiscoveryParticipant implements MDNSDiscoveryParticipant {
 
     @Override
     public @Nullable DiscoveryResult createResult(ServiceInfo serviceInfo) {
-        if (!serviceInfo.hasData()) {
-            logger.debug("ServiceInfo does not have data");
-            return null;
-        }
-        // qualified name is in format like "NAD T787 (824F01F2)._telnet._tcp.local."
         String qualifiedName = serviceInfo.getQualifiedName();
-        logger.debug("AVR found: {}", qualifiedName);
-        // The telnet server of the discovered device
-        String server = serviceInfo.getServer();
-        // port being listened to by telnet server
-        int port = serviceInfo.getPort();
-        // Internet Protocol address for discovered device
-        InetAddress[] ipAddresses = serviceInfo.getInetAddresses();
-        logger.debug("NAD mDNS service qualifiedName: {}, server: {}, port: {}, ipAddresses: {} ({})", qualifiedName,
-                server, port, ipAddresses, ipAddresses.length);
-        ThingUID thingUID = getThingUID(serviceInfo);
-        logger.debug("ThingUID = {}", thingUID);
-        if (thingUID != null) {
-            Matcher matcher = NAD_AVR_PATTERN.matcher(qualifiedName);
-            matcher.matches(); // we already know it matches, it was matched in getThingUID
-            String serial = matcher.group(3).toLowerCase(Locale.ROOT);
-            String vendor = matcher.group(1).trim();
-            String model = matcher.group(2).trim();
-            if (serviceInfo.getHostAddresses().length == 0) {
-                logger.debug("Could not determine IP address for the NAD AVR");
-                return null;
-            }
-            Matcher matchHostName = NAD_AVR_HOSTNAME_PATTERN.matcher(server);
-            String hostName = "";
-            if (matchHostName.matches()) {
-                hostName = matchHostName.group(1);
-            } else {
-                logger.debug("Could not match hostname: {}", server);
-            }
-
-            String ipAddress = serviceInfo.getHostAddresses()[0];
-            logger.debug("IP Address: {}", ipAddress);
-
-            Map<String, Object> properties = new HashMap<>(2);
-            // Store the properties of the mDNS query in the thing along with the max zones for the model
-            properties.put(PARAMETER_HOST, hostName);
-            properties.put(PARAMETER_IP_ADDRESS, ipAddress);
-            properties.put(Thing.PROPERTY_SERIAL_NUMBER, serial);
-            properties.put(Thing.PROPERTY_VENDOR, vendor);
-            properties.put(Thing.PROPERTY_MODEL_ID, model);
-            String maxZones = String.valueOf(getMaxZonesForModel(model));
-            properties.put(PARAMETER_MAX_ZONES, maxZones);
-            // Suggested name of discovered device (.e.g. "NAD T-787")
-            String label = vendor + " " + model;
-            // Add discovered NAD Receiver to the In-box
-            DiscoveryResult result = DiscoveryResultBuilder.create(thingUID).withProperties(properties).withLabel(label)
-                    .withRepresentationProperty(Thing.PROPERTY_SERIAL_NUMBER).build();
-            return result;
-        } else {
+        Matcher matcher = NAD_SERVICE_PATTERN.matcher(qualifiedName);
+        if (!serviceInfo.hasData() || !matcher.matches()) {
             return null;
         }
+        String[] hostAddresses = serviceInfo.getHostAddresses();
+        if (hostAddresses.length == 0) {
+            logger.debug("No IP address for {}", qualifiedName);
+            return null;
+        }
+        String vendor = matcher.group(1);
+        String model = matcher.group(2);
+        String serial = matcher.group(3).toLowerCase(Locale.ROOT);
+        logger.debug("Found {} {} at {}", vendor, model, hostAddresses[0]);
+
+        Map<String, Object> properties = new HashMap<>();
+        properties.put(PARAMETER_IP_ADDRESS, hostAddresses[0]);
+        Matcher hostName = HOSTNAME_PATTERN.matcher(serviceInfo.getServer());
+        if (hostName.matches()) {
+            properties.put(PARAMETER_HOST, hostName.group(1));
+        }
+        properties.put(Thing.PROPERTY_SERIAL_NUMBER, serial);
+        properties.put(Thing.PROPERTY_VENDOR, vendor);
+        properties.put(Thing.PROPERTY_MODEL_ID, model);
+        NadModel nadModel = NadModel.find(model);
+        if (nadModel != null) {
+            properties.put(PARAMETER_MAX_ZONES, String.valueOf(nadModel.getMaxZones()));
+            properties.put(PARAMETER_ZONE_COUNT, nadModel.getMaxZones());
+            properties.put(PARAMETER_ENABLE_TUNER_SUPPORT, nadModel.hasTuner());
+        }
+        return DiscoveryResultBuilder.create(new ThingUID(findThingType(model), serial)).withProperties(properties)
+                .withLabel(vendor + " " + model).withRepresentationProperty(Thing.PROPERTY_SERIAL_NUMBER).build();
     }
 
     @Override
     public @Nullable ThingUID getThingUID(ServiceInfo service) {
-        if (isAutoDiscoveryEnabled) {
-            Matcher matcher = NAD_AVR_PATTERN.matcher(service.getQualifiedName());
-            if (matcher.matches()) {
-                logger.debug("This seems like a supported NAD A/V Receiver!");
-                String serial = matcher.group(3).toLowerCase(Locale.ROOT);
-                ThingTypeUID thingTypeUID = findThingType(matcher.group(2));
-                // Add the serial number to the UID to make it unique and identifiable
-                return new ThingUID(thingTypeUID, serial);
-            } else {
-                logger.debug("This discovered device is not supported by the NAD binding: {}",
-                        service.getQualifiedName());
-            }
+        Matcher matcher = NAD_SERVICE_PATTERN.matcher(service.getQualifiedName());
+        if (!matcher.matches()) {
+            return null;
         }
-        return null;
+        return new ThingUID(findThingType(matcher.group(2)), matcher.group(3).toLowerCase(Locale.ROOT));
     }
 
     /**
-     * Returns the thing type for a discovered model. A NAD T-series model without its own thing type gets the generic
-     * NAD AVR thing type.
+     * Returns the thing type for a discovered model. A NAD model without its own thing type gets the generic
+     * {@code avr} thing type.
      *
      * @param deviceModel model from the mDNS service name, e.g. "T787"
-     * @return the matching thing type, or the generic NAD AVR thing type
+     * @return the thing type of the model
      */
     static ThingTypeUID findThingType(String deviceModel) {
-        for (ThingTypeUID thingType : SUPPORTED_THING_TYPE_UIDS) {
-            if (thingType.getId().equalsIgnoreCase(deviceModel)) {
-                return thingType;
-            }
-        }
-        return THING_TYPE_NADAVR;
-    }
-
-    /**
-     * Method to retrieve the maximum zone count for the model to bused in the thing properties
-     * and validating the thing configuration settings.
-     *
-     * @param model - validated from the mDNS discovery
-     * @return maxZones for the device
-     */
-    private int getMaxZonesForModel(String model) {
-        int maxZones = 4;
-        for (NadModel supportedModel : NadModel.values()) {
-            if (supportedModel.getId().equals(model)) {
-                maxZones = supportedModel.getMaxZones();
-            }
-        }
-        return maxZones;
+        NadModel model = NadModel.find(deviceModel);
+        return model != null ? model.getThingTypeUID() : THING_TYPE_AVR;
     }
 }

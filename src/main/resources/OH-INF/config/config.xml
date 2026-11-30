@@ -5,68 +5,59 @@
 	xsi:schemaLocation="https://openhab.org/schemas/config-description/v1.0.0
 		https://openhab.org/schemas/config-description-1.0.0.xsd">
 
+	<!-- Shared by all thing types in thing-types.xml -->
 	<config-description uri="thing-type:nadavr:config">
-		<parameter-group name="receiverProperties">
-			<label>Receiver Properties</label>
+		<parameter-group name="connection">
+			<label>Connection</label>
 		</parameter-group>
-
-		<parameter-group name="connectionSettings">
-			<label>General Connection Settings</label>
+		<parameter-group name="receiver">
+			<label>Receiver</label>
 		</parameter-group>
-
-		<parameter-group name="telnetSettings">
-			<label>Telnet Settings</label>
-			<description>Settings for the Telnet port of the NAD Device</description>
-			<advanced>true</advanced>
-		</parameter-group>
-
 		<parameter-group name="presets">
-			<label>Tuner Preset Details</label>
-			<description>Settings for the Tuner preset details for the NAD Device</description>
+			<label>Tuner Presets</label>
+			<description>Names for the tuner presets, read from a file</description>
 			<advanced>true</advanced>
 		</parameter-group>
 
-		<parameter name="refreshInterval" type="integer" min="0" groupName="receiverProperties">
+		<parameter name="ipAddress" type="text" required="true" groupName="connection">
+			<context>network-address</context>
+			<label>IP Address</label>
+			<description>IP address of the receiver, or of the serial to Ethernet converter it is connected to</description>
+		</parameter>
+		<parameter name="telnetPort" type="integer" min="1" max="65535" groupName="connection">
+			<label>Port</label>
+			<description>TCP port of the receiver or converter</description>
+			<default>23</default>
+			<advanced>true</advanced>
+		</parameter>
+		<parameter name="zoneCount" type="integer" min="1" max="4" groupName="receiver">
+			<label>Zones</label>
+			<description>Number of zones to show channels for, including the main zone. At most the number of zones of the
+				model.</description>
+			<default>1</default>
+		</parameter>
+		<parameter name="enableTunerSupport" type="boolean" groupName="receiver">
+			<label>Tuner</label>
+			<description>Read and control the built-in tuner</description>
+			<default>false</default>
+		</parameter>
+		<parameter name="refreshInterval" type="integer" min="0" unit="s" groupName="receiver">
 			<label>Refresh Interval</label>
-			<description>The refresh interval in seconds for polling the receiver settings (0=disabled) to update item details.</description>
+			<description>Seconds between full refreshes of all channels, 0 to refresh only after connecting. The receiver
+				reports
+				changes by itself, so a refresh is rarely needed.</description>
 			<default>0</default>
 			<advanced>true</advanced>
 		</parameter>
-
-		<parameter name="zoneCount" type="integer" required="true" groupName="receiverProperties">
-			<label>Zone Count of the Receiver</label>
-			<description>Number of zones (including main zone), values 1-4 are supported. Check Thing Properties to see maximum
-				number of zones for this device.</description>
-			<default>1</default>
-		</parameter>
-		<parameter name="enableTunerSupport" type="boolean" required="true" groupName="receiverProperties">
-			<label>Enable Tuner Support</label>
-			<description>Indicates this AVR has a tuner.</description>
+		<parameter name="enablePresetNames" type="boolean" groupName="presets">
+			<label>Use Preset Names File</label>
+			<description>Show the preset names from the preset names file</description>
 			<default>false</default>
 		</parameter>
-		<parameter name="ipAddress" type="text" required="true" groupName="connectionSettings">
-			<context>network-address</context>
-			<label>IP Address</label>
-			<description>IPV4 address of the NAD A/V receiver</description>
-		</parameter>
-		<parameter name="telnetPort" type="integer" required="true" groupName="telnetSettings">
-			<default>23</default>
-			<label>Port</label>
-			<description>Telnet port used for AVR communication. Normally shouldn't be changed.</description>
-		</parameter>
-		<parameter name="enablePresetNames" type="boolean" required="false" groupName="presets">
-			<label>Enable Preset Detail</label>
-			<description>User defined tuner preset details are provided in an external file. (Follow instructions in the binding
-				description for creating this file.)
-			</description>
-			<default>false</default>
-			<advanced>true</advanced>
-		</parameter>
-		<parameter name="presetNamesFilePath" type="text" required="false" groupName="presets">
+		<parameter name="presetNamesFilePath" type="text" groupName="presets">
 			<label>Preset Names File</label>
-			<description>File Name containing preset name details including path e.g. /etc/openhab/scripts/Preset_Names.xml</description>
-			<default></default>
-			<advanced>true</advanced>
+			<description>Path of the preset names file. A relative path is relative to the openHAB configuration folder, for
+				example scripts/Preset_Names.xml.</description>
 		</parameter>
 	</config-description>
 

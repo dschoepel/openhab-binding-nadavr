@@ -70,6 +70,12 @@ public abstract class NadConnector {
     /** True if the connection is established, false if not */
     private volatile boolean connected;
 
+    /**
+     * True once the device answered the model query with the model of the thing. Until then only the model query is
+     * sent, so that no command reaches a different device that answers at the configured address.
+     */
+    private volatile boolean verified;
+
     /** When the last message arrived from the device, from {@link System#nanoTime()} */
     private volatile long lastMessageNanos = System.nanoTime();
 
@@ -106,7 +112,31 @@ public abstract class NadConnector {
             // A new connection starts the wait for the first message
             lastMessageNanos = System.nanoTime();
         }
+        // Every connection must be verified again: the address may now belong to another device
+        verified = false;
         this.connected = connected;
+    }
+
+    /**
+     * @return true if the device was verified on the current connection
+     */
+    public boolean isVerified() {
+        return verified;
+    }
+
+    /**
+     * Marks the device on the current connection as verified, which allows all commands to be sent.
+     */
+    public void setVerified() {
+        verified = connected;
+    }
+
+    /**
+     * @return the "Main.Model?" query, the only message sent before the device is verified
+     */
+    public static NadMessage modelQuery() {
+        return new NadMessage.MessageBuilder().prefix(Prefix.Main.toString())
+                .variable(NadCommand.MODEL_QUERY.getVariable()).operator(NAD_QUERY).value("").build();
     }
 
     /**
@@ -209,6 +239,9 @@ public abstract class NadConnector {
      * @throws NadException - details of any errors resulting from sending the command message to the NAD device
      */
     public synchronized void sendCommand(NadMessage msg) throws NadException {
+        if (!verified && !isModelQuery(msg)) {
+            throw new NadException("Not sending \"" + msg + "\": the device is not verified yet");
+        }
         String data = NadProtocol.createNADCommand(msg);
         byte[] message = new byte[0];
         message = data.getBytes(StandardCharsets.US_ASCII);
@@ -223,6 +256,12 @@ public abstract class NadConnector {
             throw new NadException("Send command \"" + msg.toString() + "\" failed", e);
         }
         logger.debug("Send command \"{}\" succeeded.", msg.toString());
+    }
+
+    private static boolean isModelQuery(NadMessage msg) {
+        return Prefix.Main.toString().equals(msg.getPrefix())
+                && NadCommand.MODEL_QUERY.getVariable().equals(msg.getVariable())
+                && (NAD_QUERY.equals(msg.getOperator()) || NAD_QUERY.equals(msg.getValue()));
     }
 
     /**

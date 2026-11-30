@@ -36,7 +36,7 @@ import org.slf4j.LoggerFactory;
  * The {@link NadTunerMonitor} polls the tuner with one scheduled job. It asks for the band every few seconds and,
  * while a powered-on zone listens to the tuner, for the text that goes with the band: RDS text and station name on FM,
  * channel, artist
- * and song on XM, and DLS text on DAB. Nothing is sent while the receiver is not connected.
+ * and song on XM, and DLS text on DAB. Nothing is sent until the receiver is connected and verified.
  *
  * @author Dave J Schoepel - Initial contribution
  */
@@ -107,7 +107,7 @@ public class NadTunerMonitor {
      * next poll.
      */
     public synchronized void setTunerStatus() {
-        if (stopped || !connector.isConnected()) {
+        if (stopped || !connector.isVerified()) {
             return;
         }
         try {
@@ -119,7 +119,7 @@ public class NadTunerMonitor {
     }
 
     private synchronized void poll() {
-        if (stopped || !connector.isConnected()) {
+        if (stopped || !connector.isVerified()) {
             return;
         }
         tick++;

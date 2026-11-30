@@ -12,55 +12,42 @@
  */
 package org.openhab.binding.nadavr.internal.state;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
 import org.eclipse.jdt.annotation.NonNullByDefault;
-import org.eclipse.jdt.annotation.Nullable;
-import org.openhab.core.thing.Channel;
-import org.openhab.core.thing.ChannelUID;
+import org.openhab.core.events.EventPublisher;
+import org.openhab.core.thing.ThingUID;
+import org.openhab.core.thing.binding.BaseDynamicStateDescriptionProvider;
+import org.openhab.core.thing.i18n.ChannelTypeI18nLocalizationService;
+import org.openhab.core.thing.link.ItemChannelLinkRegistry;
 import org.openhab.core.thing.type.DynamicStateDescriptionProvider;
-import org.openhab.core.types.StateDescription;
-import org.openhab.core.types.StateDescriptionFragmentBuilder;
-import org.openhab.core.types.StateOption;
+import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
-import org.osgi.service.component.annotations.Deactivate;
+import org.osgi.service.component.annotations.Reference;
 
 /**
- * The {@link NADStateDescriptionProvider} is a dynamic provider of state options (.e.g. input source names, broadcast
- * bands, tuner preset names) while leaving other description fields as original.
+ * The {@link NadAvrStateDescriptionProvider} provides the options that depend on the receiver: input names, tuner
+ * bands and tuner preset names.
  *
  * @author Dave J Schoepel - Initial contribution
- *         Adapted from Onkyo binding
  */
 @Component(service = { DynamicStateDescriptionProvider.class, NadAvrStateDescriptionProvider.class })
 @NonNullByDefault
-public class NadAvrStateDescriptionProvider implements DynamicStateDescriptionProvider {
-    private final Map<ChannelUID, List<StateOption>> channelOptionsMap = new ConcurrentHashMap<>();
+public class NadAvrStateDescriptionProvider extends BaseDynamicStateDescriptionProvider {
 
-    public void setStateOptions(ChannelUID channelUID, List<StateOption> options) {
-        channelOptionsMap.put(channelUID, options);
+    @Activate
+    public NadAvrStateDescriptionProvider(final @Reference EventPublisher eventPublisher,
+            final @Reference ItemChannelLinkRegistry itemChannelLinkRegistry,
+            final @Reference ChannelTypeI18nLocalizationService channelTypeI18nLocalizationService) {
+        this.eventPublisher = eventPublisher;
+        this.itemChannelLinkRegistry = itemChannelLinkRegistry;
+        this.channelTypeI18nLocalizationService = channelTypeI18nLocalizationService;
     }
 
-    @SuppressWarnings({ "null", "unused" })
-    @Override
-    public @Nullable StateDescription getStateDescription(Channel channel, @Nullable StateDescription original,
-            @Nullable Locale locale) {
-        List<StateOption> options = channelOptionsMap.get(channel.getUID());
-
-        StateDescriptionFragmentBuilder builder = (original == null) ? StateDescriptionFragmentBuilder.create()
-                : StateDescriptionFragmentBuilder.create(original);
-        if (options != null) {
-            return builder.withOptions(options).build().toStateDescription();
-        } else {
-            return null;
-        }
-    }
-
-    @Deactivate
-    public void deactivate() {
-        channelOptionsMap.clear();
+    /**
+     * Removes the options of all channels of a thing, when its handler is disposed.
+     *
+     * @param thingUID the thing
+     */
+    public void removeOptions(ThingUID thingUID) {
+        channelOptionsMap.keySet().removeIf(channelUID -> channelUID.getThingUID().equals(thingUID));
     }
 }
