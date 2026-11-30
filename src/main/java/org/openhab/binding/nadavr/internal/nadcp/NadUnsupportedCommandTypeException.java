@@ -15,7 +15,7 @@ package org.openhab.binding.nadavr.internal.nadcp;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
 /**
- * The {@link NadUnsupportedCommandTypeException.java} class handles command exceptions for the the NAD AVR thing.
+ * The {@link NadUnsupportedCommandTypeException} class handles command exceptions for the NAD AVR thing.
  *
  * @author Dave J Schoepel - Initial contribution
  */

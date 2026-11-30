@@ -35,7 +35,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@link NadAvrPopulateInputs.java} class starts a thread to monitor for and update input source names for related
+ * The {@link NadPopulateInputs} class starts a thread to monitor for and update input source names for related
  * channel's options. This captures user modified source names, and any changes that may be made to them
  * via the device's configuration menu outside of this binding.
  *
@@ -54,6 +54,7 @@ public class NadPopulateInputs {
     NadAvrConfiguration config;
     NadAvrStateDescriptionProvider stateDescriptionProvider;
     NadIpConnector connection;
+    private final NadAvrInputSourceList sourceNames;
 
     /**
      * Constructor for populating the NAD Input source names for each of the Devices zones.
@@ -62,13 +63,15 @@ public class NadPopulateInputs {
      * @param config - thing configuration settings
      * @param connection - details for the thing used to request source names
      * @param stateDescriptionProvider - used to dynamically update the channel options with input source names
+     * @param sourceNames - input names of this receiver
      * @param sendSourceQuery - flag to indicate if a source query has been sent to prevent sending too many requests
      * @param numberOfInputSources - number of input sources associated with the things model
      * @param scheduler - the thing handler's scheduler that runs the queries
      */
     public NadPopulateInputs(ThingUID thingUID, NadAvrConfiguration config, NadIpConnector connection,
-            NadAvrStateDescriptionProvider stateDescriptionProvider, boolean sendSourceQuery, int numberOfInputSources,
-            ScheduledExecutorService scheduler) {
+            NadAvrStateDescriptionProvider stateDescriptionProvider, NadAvrInputSourceList sourceNames,
+            boolean sendSourceQuery, int numberOfInputSources, ScheduledExecutorService scheduler) {
+        this.sourceNames = sourceNames;
         this.scheduler = scheduler;
         this.thingUID = thingUID;
         this.config = config;
@@ -88,29 +91,25 @@ public class NadPopulateInputs {
         isRunning = true;
         List<StateOption> options = new ArrayList<>();
         List<StateOption> optionsZ2to4 = new ArrayList<>();
-        if (logger.isDebugEnabled()) {
-            logger.debug("Number of input sources = {}", numberOfInputSources);
-        }
+        logger.debug("Number of input sources = {}", numberOfInputSources);
         // Build list of source names to be used by Input Source channel (options)
         for (int i = 1; i <= numberOfInputSources; i++) {
-            String name = NadAvrInputSourceList.getSourceName(i - 1);
+            String name = sourceNames.getSourceName(i - 1);
             options.add(new StateOption(String.valueOf(i), name));
             optionsZ2to4.add(new StateOption(String.valueOf(i), name));
         }
         // Zones 2-4 will have one extra input called local that points back to the main source
         optionsZ2to4.add(new StateOption(String.valueOf(options.size() + 1), LOCAL));
-        if (logger.isDebugEnabled()) {
-            logger.debug("Got Source Name input List from NAD Device {}", options);
-            logger.debug("Got Source Name input List from NAD Device {}", optionsZ2to4);
-        }
+        logger.debug("Got Source Name input List from NAD Device {}", options);
+        logger.debug("Got Source Name input List from NAD Device {}", optionsZ2to4);
         NadCommand srcQuery = NadCommand.INPUT_SOURCE_QUERY;
-        for (int i = 1; i <= config.getZoneCount(); i++) {
+        for (int i = 1; i <= config.zoneCount; i++) {
             switch (i) {
                 case 1:
                     stateDescriptionProvider.setStateOptions(new ChannelUID(thingUID, CHANNEL_MAIN_SOURCE), options);
                     if (sendSourceQuery) {
                         connection.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Main.toString())
-                                .variable(srcQuery.getVariable().toString()).operator(srcQuery.getOperator().toString())
+                                .variable(srcQuery.getVariable()).operator(srcQuery.getOperator())
                                 .value(srcQuery.getValue()).build());
                     }
                     break;
@@ -119,7 +118,7 @@ public class NadPopulateInputs {
                             optionsZ2to4);
                     if (sendSourceQuery) {
                         connection.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Zone2.toString())
-                                .variable(srcQuery.getVariable().toString()).operator(srcQuery.getOperator().toString())
+                                .variable(srcQuery.getVariable()).operator(srcQuery.getOperator())
                                 .value(srcQuery.getValue()).build());
                     }
                     break;
@@ -128,7 +127,7 @@ public class NadPopulateInputs {
                             optionsZ2to4);
                     if (sendSourceQuery) {
                         connection.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Zone3.toString())
-                                .variable(srcQuery.getVariable().toString()).operator(srcQuery.getOperator().toString())
+                                .variable(srcQuery.getVariable()).operator(srcQuery.getOperator())
                                 .value(srcQuery.getValue()).build());
                     }
                     break;
@@ -137,7 +136,7 @@ public class NadPopulateInputs {
                             optionsZ2to4);
                     if (sendSourceQuery) {
                         connection.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Zone4.toString())
-                                .variable(srcQuery.getVariable().toString()).operator(srcQuery.getOperator().toString())
+                                .variable(srcQuery.getVariable()).operator(srcQuery.getOperator())
                                 .value(srcQuery.getValue()).build());
                     }
                     break;
@@ -145,9 +144,7 @@ public class NadPopulateInputs {
                     break;
             }
         }
-        if (logger.isDebugEnabled()) {
-            logger.debug("NadAvrPopulateInputs - populateInputs() finished....");
-        }
+        logger.debug("NadAvrPopulateInputs - populateInputs() finished....");
     }
 
     /**
@@ -159,16 +156,16 @@ public class NadPopulateInputs {
             try {
                 populateInputs();
             } catch (NadException e) {
-                logger.error(
-                        "Error requesting input source name information from the NAD device @{}, check for connection issues.  Error: {}",
-                        connection.getConnectionName(), e.getLocalizedMessage());
+                logger.debug("Requesting input names from NAD device @{} failed: {}", connection.getConnectionName(),
+                        e.getMessage());
             }
-            if (sendSourceQuery && !isStopped) {
+            if (sendSourceQuery) {
                 // Run once more after the device has answered the source queries, without blocking a shared thread
                 sendSourceQuery = false;
                 logger.debug("populateInputs - running again in 2 seconds...");
-                piJob = scheduler.schedule(this, 2, TimeUnit.SECONDS);
-                return;
+                if (schedule(this, 2)) {
+                    return;
+                }
             }
             isRunning = false;
         }
@@ -178,20 +175,32 @@ public class NadPopulateInputs {
      * Method to start the populateInputs thread
      */
     public void startPi() {
-        if (logger.isDebugEnabled()) {
-            logger.debug("PopulateInputs started...");
+        logger.debug("PopulateInputs started...");
+        synchronized (this) {
+            isStopped = false;
         }
-        isStopped = false;
-        piJob = scheduler.schedule(populateInputsTask, 3, TimeUnit.SECONDS);
+        schedule(populateInputsTask, 3);
+    }
+
+    /**
+     * Schedules a run unless the task was stopped. Synchronized with {@link #stopPi()}, so that no run is scheduled
+     * after a stop.
+     *
+     * @return true if the run was scheduled
+     */
+    private synchronized boolean schedule(Runnable task, long delaySeconds) {
+        if (isStopped) {
+            return false;
+        }
+        piJob = scheduler.schedule(task, delaySeconds, TimeUnit.SECONDS);
+        return true;
     }
 
     /**
      * Method to stop the populateInputs thread
      */
-    public void stopPi() {
-        if (logger.isDebugEnabled()) {
-            logger.debug("PopulateInputs stopped...");
-        }
+    public synchronized void stopPi() {
+        logger.debug("PopulateInputs stopped...");
         isStopped = true;
         ScheduledFuture<?> job = piJob;
         if (job != null) {

@@ -16,9 +16,7 @@ import static org.openhab.binding.nadavr.internal.NadAvrBindingConstants.*;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.nadavr.internal.xml.NadPreset;
@@ -33,7 +31,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@link NadAvrState.java} class represents/sets the state of channels (associated items) of an NAD AVR thing.
+ * The {@link NadAvrState} class represents/sets the state of channels (associated items) of an NAD AVR thing.
  *
  * @author Dave J Schoepel - Initial contribution
  */
@@ -41,7 +39,8 @@ import org.slf4j.LoggerFactory;
 public class NadAvrState {
 
     private final Logger logger = LoggerFactory.getLogger(NadAvrState.class);
-    private NadTunerPresets tunerPresets = new NadTunerPresets();
+    // Presets from the user's preset file, by two-digit number; empty when preset names are not used
+    private volatile Map<String, NadPreset> tunerPresets = Map.of();
 
     // ----- General ------
     private State tunerBand = StringType.EMPTY;
@@ -280,24 +279,6 @@ public class NadAvrState {
                     handler.stateChanged(CHANNEL_MAIN_MODEL, this.mainModel);
                 }
                 break;
-            // case ZONE2:
-            // if (newVal != zone2Power) {
-            // this.zone2Power = newVal;
-            // handler.stateChanged(CHANNEL_ZONE2_POWER, this.zone2Power);
-            // }
-            // break;
-            // case ZONE3:
-            // if (newVal != zone3Power) {
-            // this.zone3Power = newVal;
-            // handler.stateChanged(CHANNEL_ZONE3_POWER, this.zone3Power);
-            // }
-            // break;
-            // case ZONE4:
-            // if (newVal != zone4Power) {
-            // this.zone4Power = newVal;
-            // handler.stateChanged(CHANNEL_ZONE4_POWER, this.zone4Power);
-            // }
-            // break;
             default:
                 break;
         }
@@ -410,18 +391,17 @@ public class NadAvrState {
      *
      * @param prefix - tuner
      * @param tunerPreset - number from 1 - 40
-     * @param fileName - optional file provided in thing config with preset details
      */
-    public void setTunerPreset(String prefix, String tunerPreset, String fileName) {
+    public void setTunerPreset(String prefix, String tunerPreset) {
         StringType newVal = new StringType(tunerPreset);
-        StringType newPresetDetailVal = getPresetDetail(newVal, fileName);
+        StringType newPresetDetailVal = getPresetDetail(newVal);
         switch (prefix) {
             case TUNER:
                 if (!newVal.equals(this.tunerPreset)) {
                     this.tunerPreset = newVal;
                     handler.stateChanged(CHANNEL_TUNER_PRESET, this.tunerPreset);
                 }
-                if (!fileName.isBlank()) {
+                if (!tunerPresets.isEmpty()) {
                     if (!newPresetDetailVal.equals(this.tunerPresetDetail)) {
                         this.tunerPresetDetail = newPresetDetailVal;
                         handler.stateChanged(CHANNEL_TUNER_PRESET_DETAIL, newPresetDetailVal);
@@ -796,39 +776,26 @@ public class NadAvrState {
     }
 
     /**
-     * Method to retrieve user provided tuner preset details
+     * Sets the presets read from the user's preset file.
      *
-     * @param presetKey - represents preset number used to located detail in array...
-     * @return presetDetail string containing tuner Band Frequency and User defined name to be associated with the
-     *         preset.
+     * @param tunerPresets presets by two-digit number, or an empty map when preset names are not used
      */
-    public StringType getPresetDetail(StringType presetKey, String fileName) {
-        StringType presetDetail = new StringType(UnDefType.UNDEF.toString());
-        if (!fileName.isBlank()) {
-            List<NadPreset> tunerPresetDetails = tunerPresets.parsePresets(fileName);
-            Map<StringType, NadPreset> presetMap = new ConcurrentHashMap<StringType, NadPreset>();
-            for (NadPreset pm : tunerPresetDetails) {
-                StringType key = new StringType(pm.getID());
-                presetMap.put(key, pm);
-            }
-            String temp = presetKey.toString();
-            StringType key = new StringType(temp);
-            if (temp.length() < 2) {
-                temp = "0" + temp;
-                key = new StringType(temp);
-            }
-            if (presetMap.containsKey(key)) {
-                NadPreset pFromMap = presetMap.getOrDefault(key,
-                        new NadPreset(key.toString(), UnDefType.UNDEF.toString(), "", ""));
-                String fromMap = pFromMap.getBand() + " " + pFromMap.getFrequency() + " " + pFromMap.getName();
-                presetDetail = StringType.valueOf(fromMap);
-            } else {
-                if (logger.isDebugEnabled()) {
-                    logger.debug("NadAvrState:getPresetDetail() presetKey \"{}\" not found in file \"{}\".", presetKey,
-                            fileName);
-                }
-            }
+    public void setTunerPresets(Map<String, NadPreset> tunerPresets) {
+        this.tunerPresets = Map.copyOf(tunerPresets);
+    }
+
+    /**
+     * Returns the band, frequency and name of a preset from the user's preset file.
+     *
+     * @param presetKey preset number
+     * @return "band frequency name", or UNDEF as a string if the preset is not in the file
+     */
+    public StringType getPresetDetail(StringType presetKey) {
+        NadPreset preset = tunerPresets.get(NadTunerPresets.presetKey(presetKey.toString()));
+        if (preset == null) {
+            logger.debug("Preset {} is not in the preset file", presetKey);
+            return new StringType(UnDefType.UNDEF.toString());
         }
-        return presetDetail;
+        return StringType.valueOf(preset.getBand() + " " + preset.getFrequency() + " " + preset.getName());
     }
 }
