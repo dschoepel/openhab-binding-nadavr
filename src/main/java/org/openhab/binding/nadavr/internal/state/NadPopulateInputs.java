@@ -163,12 +163,13 @@ public class NadPopulateInputs {
                         "Error requesting input source name information from the NAD device @{}, check for connection issues.  Error: {}",
                         connection.getConnectionName(), e.getLocalizedMessage());
             }
-            if (sendSourceQuery && !isStopped) {
+            if (sendSourceQuery) {
                 // Run once more after the device has answered the source queries, without blocking a shared thread
                 sendSourceQuery = false;
                 logger.debug("populateInputs - running again in 2 seconds...");
-                piJob = scheduler.schedule(this, 2, TimeUnit.SECONDS);
-                return;
+                if (schedule(this, 2)) {
+                    return;
+                }
             }
             isRunning = false;
         }
@@ -181,14 +182,30 @@ public class NadPopulateInputs {
         if (logger.isDebugEnabled()) {
             logger.debug("PopulateInputs started...");
         }
-        isStopped = false;
-        piJob = scheduler.schedule(populateInputsTask, 3, TimeUnit.SECONDS);
+        synchronized (this) {
+            isStopped = false;
+        }
+        schedule(populateInputsTask, 3);
+    }
+
+    /**
+     * Schedules a run unless the task was stopped. Synchronized with {@link #stopPi()}, so that no run is scheduled
+     * after a stop.
+     *
+     * @return true if the run was scheduled
+     */
+    private synchronized boolean schedule(Runnable task, long delaySeconds) {
+        if (isStopped) {
+            return false;
+        }
+        piJob = scheduler.schedule(task, delaySeconds, TimeUnit.SECONDS);
+        return true;
     }
 
     /**
      * Method to stop the populateInputs thread
      */
-    public void stopPi() {
+    public synchronized void stopPi() {
         if (logger.isDebugEnabled()) {
             logger.debug("PopulateInputs stopped...");
         }
