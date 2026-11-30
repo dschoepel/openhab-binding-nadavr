@@ -268,7 +268,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
     }
 
     /**
-     * Method to retrieve the number of input sources for a given NAD Model, {@link NADPopulateInputs.java} uses
+     * Method to retrieve the number of input sources for a given NAD Model, {@link NadPopulateInputs} uses
      * this number to update the input source channels for the NAD device zones
      *
      * @param model - NAD Model name to lookup the number of input sources
@@ -624,9 +624,6 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         }
     }
 
-    /**
-     *
-     */
     @Override
     public void receivedMessage(NadMessage msg) {
         logger.debug("Received status update from NAD Device @{}: data={}", connector.getConnectionName(), msg);
@@ -668,7 +665,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                             } else {
                                 sourceName = sourceNames.getSourceName(index - 1);
                             }
-                            nadavrState.setSourceName(msg.getPrefix().toString(), sourceName);
+                            nadavrState.setSourceName(msg.getPrefix(), sourceName);
                         }
                         break;
                     case POWER_SET: {
@@ -710,17 +707,17 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         nadavrState.setVolumeFixed(msg.getPrefix(), volumeFixed);
                         break;
                     case VOLUME_SET:
-                        BigDecimal volume = new BigDecimal(msg.getValue().toString());
+                        BigDecimal volume = new BigDecimal(msg.getValue());
                         nadavrState.setVolume(msg.getPrefix(), volume);
                         break;
                     case MUTE_SET:
                         nadavrState.setMute(msg.getPrefix(), NAD_ON.equalsIgnoreCase(msg.getValue()));
                         break;
                     case LISTENING_MODE_SET:
-                        nadavrState.setListeningMode(commandPrefix, msg.getValue().toString());
+                        nadavrState.setListeningMode(commandPrefix, msg.getValue());
                         break;
                     case TUNER_BAND_SET:
-                        nadavrState.setTunerBand(commandPrefix, msg.getValue().toString());
+                        nadavrState.setTunerBand(commandPrefix, msg.getValue());
                         break;
                     case TUNER_FM_FREQUENCY_SET:
                         BigDecimal fmFrequency = new BigDecimal(msg.getValue());
@@ -734,10 +731,10 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         nadavrState.setTunerFMMute(commandPrefix, NAD_ON.equalsIgnoreCase(msg.getValue()));
                         break;
                     case TUNER_PRESET_SET:
-                        nadavrState.setTunerPreset(commandPrefix, msg.getValue().toString());
+                        nadavrState.setTunerPreset(commandPrefix, msg.getValue());
                         break;
                     case TUNER_FM_RDS_TEXT_SET: {
-                        String rdsText = msg.getValue().toString();
+                        String rdsText = msg.getValue();
                         if (rdsText.contains("  ")) {
                             // Gap of missing segments: text is still being received
                             lastRdsRead = rdsText;
@@ -761,19 +758,19 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         }
                         break;
                     case TUNER_XM_CHANNEL_NAME_SET:
-                        nadavrState.setTunerXMChannelName(commandPrefix, msg.getValue().toString());
+                        nadavrState.setTunerXMChannelName(commandPrefix, msg.getValue());
                         break;
                     case TUNER_XM_NAME_SET:
-                        nadavrState.setTunerXMName(commandPrefix, msg.getValue().toString());
+                        nadavrState.setTunerXMName(commandPrefix, msg.getValue());
                         break;
                     case TUNER_XM_SONG_TITLE_SET:
-                        nadavrState.setTunerXMSongTitle(commandPrefix, msg.getValue().toString());
+                        nadavrState.setTunerXMSongTitle(commandPrefix, msg.getValue());
                         break;
                     case TUNER_DAB_DLS_TEXT_SET:
-                        nadavrState.setTunerDABDlsText(commandPrefix, msg.getValue().toString());
+                        nadavrState.setTunerDABDlsText(commandPrefix, msg.getValue());
                         break;
                     case TUNER_DAB_SERVICE_NAME_SET:
-                        nadavrState.setTunerDABServiceName(commandPrefix, msg.getValue().toString());
+                        nadavrState.setTunerDABServiceName(commandPrefix, msg.getValue());
                         break;
                     default:
                         break;
@@ -798,17 +795,16 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         if (connector.isConnected()) {
             // Initialize message with default "Main.Power=?" command
             NadMessage queryCmd = new NadMessage.MessageBuilder().prefix(Prefix.Main.toString())
-                    .variable(NadCommand.POWER_QUERY.getVariable().toString())
-                    .operator(NadCommand.POWER_QUERY.getOperator().toString())
-                    .value(NadCommand.POWER_QUERY.getValue().toString()).build();
+                    .variable(NadCommand.POWER_QUERY.getVariable()).operator(NadCommand.POWER_QUERY.getOperator())
+                    .value(NadCommand.POWER_QUERY.getValue()).build();
 
             // Refresh source input names if the number of inputs are greater than zero
             if (getNumberOfInputSources(thing.getThingTypeUID().getId()) > 0) {
                 for (int input = 1; input <= 10; input++) {
                     String prefix = "Source" + input;
                     NadCommand nadCmd = NadCommand.SOURCE_NAME_QUERY;
-                    queryCmd = new NadMessage.MessageBuilder().prefix(prefix).variable(nadCmd.getVariable().toString())
-                            .operator(nadCmd.getOperator().toString()).value(nadCmd.getValue().toString()).build();
+                    queryCmd = new NadMessage.MessageBuilder().prefix(prefix).variable(nadCmd.getVariable())
+                            .operator(nadCmd.getOperator()).value(nadCmd.getValue()).build();
 
                     try {
                         connector.sendCommand(queryCmd);
@@ -844,9 +840,8 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                             continue;
                         }
                         String zonePrefix = zone == 1 ? Prefix.Main.toString() : "Zone" + zone;
-                        queryCmd = new NadMessage.MessageBuilder().prefix(zonePrefix)
-                                .variable(nadCmd.getVariable().toString()).operator(nadCmd.getOperator().toString())
-                                .value(nadCmd.getValue().toString()).build();
+                        queryCmd = new NadMessage.MessageBuilder().prefix(zonePrefix).variable(nadCmd.getVariable())
+                                .operator(nadCmd.getOperator()).value(nadCmd.getValue()).build();
                         try {
                             connector.sendCommand(queryCmd);
                         } catch (NadException e1) {
@@ -959,10 +954,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      */
     protected void refreshTunerDetails() {
         // Initialize message with empty command
-        NadMessage queryCmd = new NadMessage.MessageBuilder().prefix(NadCommand.EMPTY_COMMAND.getPrefix().toString())
-                .variable(NadCommand.EMPTY_COMMAND.getVariable().toString())
-                .operator(NadCommand.EMPTY_COMMAND.getOperator().toString())
-                .value(NadCommand.EMPTY_COMMAND.getValue().toString()).build();
+        NadMessage queryCmd = new NadMessage.MessageBuilder().prefix(NadCommand.EMPTY_COMMAND.getPrefix())
+                .variable(NadCommand.EMPTY_COMMAND.getVariable()).operator(NadCommand.EMPTY_COMMAND.getOperator())
+                .value(NadCommand.EMPTY_COMMAND.getValue()).build();
 
         // When adding new tuner commands be sure to include in array to refresh states...
         List<NadCommand> nadTunerRefreshCmds = new ArrayList<>(Arrays.asList(NadCommand.TUNER_BAND_QUERY,
@@ -974,8 +968,8 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         for (NadCommand nadTunerCmd : nadTunerRefreshCmds) {
             if (NAD_QUERY.equals(nadTunerCmd.getOperator())) {
                 queryCmd = new NadMessage.MessageBuilder().prefix(Prefix.Tuner.toString())
-                        .variable(nadTunerCmd.getVariable().toString()).operator(nadTunerCmd.getOperator().toString())
-                        .value(nadTunerCmd.getValue().toString()).build();
+                        .variable(nadTunerCmd.getVariable()).operator(nadTunerCmd.getOperator())
+                        .value(nadTunerCmd.getValue()).build();
                 try {
                     connector.sendCommand(queryCmd);
                 } catch (NadException e) {

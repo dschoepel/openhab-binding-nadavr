@@ -44,7 +44,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@link NadConnection} abstract class for communicating with an NAD AV Receiver device.
+ * The {@link NadConnector} abstract class for communicating with an NAD AV Receiver device.
  *
  * @author Dave J Schoepel - Initial contribution
  */
@@ -290,8 +290,8 @@ public abstract class NadConnector {
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(zone.toString())
-                .variable(NadCommand.POWER_SET.getVariable().toString())
-                .operator(NadCommand.POWER_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.POWER_SET.getVariable()).operator(NadCommand.POWER_SET.getOperator())
+                .value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -321,8 +321,8 @@ public abstract class NadConnector {
         }
 
         NadMessage msg = new NadMessage.MessageBuilder().prefix(zone.toString())
-                .variable(NadCommand.LISTENING_MODE_SET.getVariable().toString())
-                .operator(NadCommand.LISTENING_MODE_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.LISTENING_MODE_SET.getVariable())
+                .operator(NadCommand.LISTENING_MODE_SET.getOperator()).value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -352,8 +352,8 @@ public abstract class NadConnector {
         }
 
         NadMessage msg = new NadMessage.MessageBuilder().prefix(tuner.toString())
-                .variable(NadCommand.TUNER_BAND_SET.getVariable().toString())
-                .operator(NadCommand.TUNER_BAND_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.TUNER_BAND_SET.getVariable()).operator(NadCommand.TUNER_BAND_SET.getOperator())
+                .value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -382,8 +382,8 @@ public abstract class NadConnector {
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(zone.toString())
-                .variable(NadCommand.SOURCE_SET.getVariable().toString())
-                .operator(NadCommand.SOURCE_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.SOURCE_SET.getVariable()).operator(NadCommand.SOURCE_SET.getOperator())
+                .value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -413,8 +413,8 @@ public abstract class NadConnector {
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(zone.toString())
-                .variable(NadCommand.MUTE_SET.getVariable().toString())
-                .operator(NadCommand.MUTE_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.MUTE_SET.getVariable()).operator(NadCommand.MUTE_SET.getOperator()).value(cmdValue)
+                .build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -440,18 +440,18 @@ public abstract class NadConnector {
             cmdValue += "+";
         } else if (command == IncreaseDecreaseType.DECREASE) {
             cmdValue += "-";
-        } else if (command instanceof PercentType) {
-            cmdValue = percentToNadDbValue(((PercentType) command).toBigDecimal());
-        } else if (command instanceof DecimalType) {
-            cmdValue = toNadValue(((DecimalType) command));
+        } else if (command instanceof PercentType percent) {
+            cmdValue = percentToNadDbValue(percent.toBigDecimal());
+        } else if (command instanceof DecimalType number) {
+            cmdValue = toNadValue(number);
         } else {
             String message = "Send Volume command to \"" + zone + "\", encountered an unsupported command value of \""
                     + cmdValue + "\"!";
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(zone.toString())
-                .variable(NadCommand.VOLUME_SET.getVariable().toString())
-                .operator(NadCommand.VOLUME_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.VOLUME_SET.getVariable()).operator(NadCommand.VOLUME_SET.getOperator())
+                .value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -476,18 +476,18 @@ public abstract class NadConnector {
             cmdValue += "+";
         } else if (command == IncreaseDecreaseType.DECREASE) {
             cmdValue += "-";
-        } else if (command instanceof PercentType) {
-            cmdValue = percentToNadDbValue(((PercentType) command).toBigDecimal());
-        } else if (command instanceof DecimalType) {
-            cmdValue = toNadValue(((DecimalType) command));
+        } else if (command instanceof PercentType percent) {
+            cmdValue = percentToNadDbValue(percent.toBigDecimal());
+        } else if (command instanceof DecimalType number) {
+            cmdValue = toNadValue(number);
         } else {
             String message = "Send Volume Fixed command to \"" + zone
                     + "\", encountered an unsupported command value of \"" + cmdValue + "\"!";
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(zone.toString())
-                .variable(NadCommand.VOLUME_FIXED_SET.getVariable().toString())
-                .operator(NadCommand.VOLUME_FIXED_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.VOLUME_FIXED_SET.getVariable()).operator(NadCommand.VOLUME_FIXED_SET.getOperator())
+                .value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -512,16 +512,16 @@ public abstract class NadConnector {
             cmdValue += "+";
         } else if (command == IncreaseDecreaseType.DECREASE) {
             cmdValue += "-";
-        } else if (command instanceof DecimalType) {
-            cmdValue = toNadFloatValue((DecimalType) command);
+        } else if (command instanceof DecimalType number) {
+            cmdValue = toNadFloatValue(number);
         } else {
             String message = "Send FM Frequency command to \"" + tuner
                     + "\", encountered an unsupported command value of \"" + cmdValue + "\"!";
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(tuner.toString())
-                .variable(NadCommand.TUNER_FM_FREQUENCY_SET.getVariable().toString())
-                .operator(NadCommand.TUNER_FM_FREQUENCY_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.TUNER_FM_FREQUENCY_SET.getVariable())
+                .operator(NadCommand.TUNER_FM_FREQUENCY_SET.getOperator()).value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -546,16 +546,16 @@ public abstract class NadConnector {
             cmdValue += "+";
         } else if (command == IncreaseDecreaseType.DECREASE) {
             cmdValue += "-";
-        } else if (command instanceof DecimalType) {
-            cmdValue = toNadValue(((DecimalType) command));
+        } else if (command instanceof DecimalType number) {
+            cmdValue = toNadValue(number);
         } else {
             String message = "Send AM Frequency command to \"" + tuner
                     + "\", encountered an unsupported command value of \"" + cmdValue + "\"!";
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(tuner.toString())
-                .variable(NadCommand.TUNER_AM_FREQUENCY_SET.getVariable().toString())
-                .operator(NadCommand.TUNER_AM_FREQUENCY_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.TUNER_AM_FREQUENCY_SET.getVariable())
+                .operator(NadCommand.TUNER_AM_FREQUENCY_SET.getOperator()).value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -588,8 +588,8 @@ public abstract class NadConnector {
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(tuner.toString())
-                .variable(NadCommand.TUNER_PRESET_SET.getVariable().toString())
-                .operator(NadCommand.TUNER_PRESET_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.TUNER_PRESET_SET.getVariable()).operator(NadCommand.TUNER_PRESET_SET.getOperator())
+                .value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -614,16 +614,16 @@ public abstract class NadConnector {
             cmdValue += "+";
         } else if (command == IncreaseDecreaseType.DECREASE) {
             cmdValue += "-";
-        } else if (command instanceof DecimalType) {
-            cmdValue = toNadValue(((DecimalType) command));
+        } else if (command instanceof DecimalType number) {
+            cmdValue = toNadValue(number);
         } else {
             String message = "Send XM Channel command to \"" + tuner
                     + "\", encountered an unsupported command value of \"" + cmdValue + "\"!";
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(tuner.toString())
-                .variable(NadCommand.TUNER_XM_CHANNEL_SET.getVariable().toString())
-                .operator(NadCommand.TUNER_XM_CHANNEL_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.TUNER_XM_CHANNEL_SET.getVariable())
+                .operator(NadCommand.TUNER_XM_CHANNEL_SET.getOperator()).value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -654,8 +654,8 @@ public abstract class NadConnector {
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(tuner.toString())
-                .variable(NadCommand.TUNER_FM_MUTE_SET.getVariable().toString())
-                .operator(NadCommand.TUNER_FM_MUTE_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.TUNER_FM_MUTE_SET.getVariable())
+                .operator(NadCommand.TUNER_FM_MUTE_SET.getOperator()).value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -682,8 +682,8 @@ public abstract class NadConnector {
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(tuner.toString())
-                .variable(NadCommand.TUNER_FM_RDS_TEXT_SET.getVariable().toString())
-                .operator(NadCommand.TUNER_FM_RDS_TEXT_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.TUNER_FM_RDS_TEXT_SET.getVariable())
+                .operator(NadCommand.TUNER_FM_RDS_TEXT_SET.getOperator()).value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -710,8 +710,8 @@ public abstract class NadConnector {
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(zone.toString())
-                .variable(NadCommand.MODEL_QUERY.getVariable().toString())
-                .operator(NadCommand.MODEL_QUERY.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.MODEL_QUERY.getVariable()).operator(NadCommand.MODEL_QUERY.getOperator())
+                .value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {
@@ -760,8 +760,8 @@ public abstract class NadConnector {
             throw new NadUnsupportedCommandTypeException(message);
         }
         NadMessage msg = new NadMessage.MessageBuilder().prefix(zone.toString())
-                .variable(NadCommand.VOLUME_CONTROL_SET.getVariable().toString())
-                .operator(NadCommand.VOLUME_CONTROL_SET.getOperator().toString()).value(cmdValue).build();
+                .variable(NadCommand.VOLUME_CONTROL_SET.getVariable())
+                .operator(NadCommand.VOLUME_CONTROL_SET.getOperator()).value(cmdValue).build();
         try {
             sendCommand(msg);
         } catch (NadException e) {

@@ -35,7 +35,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@link NadAvrPopulateInputs.java} class starts a thread to monitor for and update input source names for related
+ * The {@link NadPopulateInputs} class starts a thread to monitor for and update input source names for related
  * channel's options. This captures user modified source names, and any changes that may be made to them
  * via the device's configuration menu outside of this binding.
  *
@@ -109,7 +109,7 @@ public class NadPopulateInputs {
                     stateDescriptionProvider.setStateOptions(new ChannelUID(thingUID, CHANNEL_MAIN_SOURCE), options);
                     if (sendSourceQuery) {
                         connection.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Main.toString())
-                                .variable(srcQuery.getVariable().toString()).operator(srcQuery.getOperator().toString())
+                                .variable(srcQuery.getVariable()).operator(srcQuery.getOperator())
                                 .value(srcQuery.getValue()).build());
                     }
                     break;
@@ -118,7 +118,7 @@ public class NadPopulateInputs {
                             optionsZ2to4);
                     if (sendSourceQuery) {
                         connection.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Zone2.toString())
-                                .variable(srcQuery.getVariable().toString()).operator(srcQuery.getOperator().toString())
+                                .variable(srcQuery.getVariable()).operator(srcQuery.getOperator())
                                 .value(srcQuery.getValue()).build());
                     }
                     break;
@@ -127,7 +127,7 @@ public class NadPopulateInputs {
                             optionsZ2to4);
                     if (sendSourceQuery) {
                         connection.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Zone3.toString())
-                                .variable(srcQuery.getVariable().toString()).operator(srcQuery.getOperator().toString())
+                                .variable(srcQuery.getVariable()).operator(srcQuery.getOperator())
                                 .value(srcQuery.getValue()).build());
                     }
                     break;
@@ -136,7 +136,7 @@ public class NadPopulateInputs {
                             optionsZ2to4);
                     if (sendSourceQuery) {
                         connection.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Zone4.toString())
-                                .variable(srcQuery.getVariable().toString()).operator(srcQuery.getOperator().toString())
+                                .variable(srcQuery.getVariable()).operator(srcQuery.getOperator())
                                 .value(srcQuery.getValue()).build());
                     }
                     break;
