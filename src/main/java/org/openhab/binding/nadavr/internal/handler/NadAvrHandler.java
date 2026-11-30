@@ -78,6 +78,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
 
     private @Nullable ScheduledFuture<?> connectionJob;
     private @Nullable ScheduledFuture<?> requestDeviceDetailsJob;
+    private @Nullable ScheduledFuture<?> tunerRefreshJob;
 
     private NadAvrConfiguration config = new NadAvrConfiguration();
     private NadAvrStateDescriptionProvider stateDescriptionProvider;
@@ -208,11 +209,17 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         if (logger.isDebugEnabled()) {
             logger.debug("Disposing handler for thing {}", getThing().getUID());
         }
-        closeConnection();
+        // Stop everything that could reopen the connection or send on it before closing it
         cancelConnectionJob();
         cancelRequestDeviceDetailsJob();
+        ScheduledFuture<?> job = tunerRefreshJob;
+        if (job != null) {
+            job.cancel(true);
+            tunerRefreshJob = null;
+        }
         populateInputs.stopPi();
         tunerMonitor.stopTm();
+        closeConnection();
         super.dispose();
     }
 
@@ -690,7 +697,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         if (config.enableTunerSupport && powerOn != wasOn) {
                             if (powerOn) {
                                 // Give the tuner a moment to start, then read band, frequency, preset and RDS
-                                scheduler.schedule(() -> {
+                                tunerRefreshJob = scheduler.schedule(() -> {
                                     refreshTunerDetails();
                                     tunerMonitor.setTunerStatus();
                                 }, 2, TimeUnit.SECONDS);
@@ -895,9 +902,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         try {
                             TimeUnit.MILLISECONDS.sleep(50);
                         } catch (InterruptedException e) {
-                            if (logger.isDebugEnabled()) {
-                                logger.debug("Nadhandler refresh Error in sleep to receive status", e);
-                            }
+                            // The job was cancelled, e.g. by dispose(): stop sending
+                            Thread.currentThread().interrupt();
+                            return;
                         }
                     }
                 }

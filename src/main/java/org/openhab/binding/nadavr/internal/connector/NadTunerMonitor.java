@@ -47,6 +47,8 @@ public class NadTunerMonitor {
     private String threadNamePrefix = "";
     private volatile boolean isTmPaused;
     private volatile boolean isTmStarted;
+    // Set for good by stopTm(), so that a monitor run still in progress cannot start the text jobs again
+    private boolean stopped;
     private volatile boolean tunerIsActive;
     private volatile boolean tunerBandIsFM;
     private volatile boolean tunerBandIsXM;
@@ -143,6 +145,9 @@ public class NadTunerMonitor {
      * the Tuner.
      */
     public synchronized void setTunerStatus() {
+        if (stopped) {
+            return;
+        }
         tunerIsActive = false;
         /*
          * Check to see which zone sources are set to the tuner
@@ -278,7 +283,8 @@ public class NadTunerMonitor {
     /**
      * The stopTm() method is used to shutdown the tuner monitor thread.
      */
-    public void stopTm() {
+    public synchronized void stopTm() {
+        stopped = true;
         isTmStarted = false;
         ScheduledFuture<?> job = tmJob;
         if (job != null) {
