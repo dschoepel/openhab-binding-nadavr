@@ -60,7 +60,10 @@ public class NadMsgReaderThread extends Thread {
                         dataBuffer[index++] = data;
                     }
                     if (data == '\n' || data == '\r') {
-                        connector.handleIncomingMessage(Arrays.copyOf(dataBuffer, index));
+                        // A terminator on its own is the second half of a CR LF pair, not a message
+                        if (index > 1) {
+                            connector.handleIncomingMessage(Arrays.copyOf(dataBuffer, index));
+                        }
                         index = 0;
                     }
                 }
