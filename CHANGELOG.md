@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added the missing text for the two connection error statuses, which showed as
+  `@text/offline.comm-error-...` keys in the UI.
+
 ## 4.1.3 - 2026-10-11
 
 - Moved out of the openhab-addons fork (branch `nadavr-4.1`) into this repository,
