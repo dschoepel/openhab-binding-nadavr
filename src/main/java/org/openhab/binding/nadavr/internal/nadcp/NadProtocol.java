@@ -12,6 +12,8 @@
  */
 package org.openhab.binding.nadavr.internal.nadcp;
 
+import static org.openhab.binding.nadavr.internal.NadAvrBindingConstants.NAD_QUERY;
+
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -45,9 +47,6 @@ public class NadProtocol {
      * Group 3 = operator,
      * Group 4 = value
      */
-    // private static final Pattern NAD_FULL_MESSAGE_PATTERN = Pattern
-    // .compile("^(.[^.]+)\\.(.*[^=\\?\\-\\+])([=\\?\\+\\-])(.*)$", Pattern.CASE_INSENSITIVE);
-
     private static final Pattern NAD_FULL_MESSAGE_PATTERN = Pattern
             .compile("^(.[^.]+)\\.(.[^=\\?\\+\\-]+)([=\\?\\+\\-])(.*)$", Pattern.CASE_INSENSITIVE);
     /**
@@ -65,7 +64,13 @@ public class NadProtocol {
      * @return String holding the fully formated Command to send to the NAD Device
      */
     public static String createNADCommand(NadMessage msg) {
-        String data = msg.getPrefix() + "." + msg.getVariable() + msg.getOperator() + msg.getValue();
+        String data;
+        if (NAD_QUERY.equals(msg.getOperator()) || NAD_QUERY.equals(msg.getValue())) {
+            // A query is "Prefix.Variable?", also when built from a set command with "?" as its value
+            data = msg.getPrefix() + "." + msg.getVariable() + NAD_QUERY;
+        } else {
+            data = msg.getPrefix() + "." + msg.getVariable() + msg.getOperator() + msg.getValue();
+        }
         StringBuilder sb = new StringBuilder();
         // Precede with carriage return to ensure clear queue.
         sb.append("\r");
@@ -94,9 +99,7 @@ public class NadProtocol {
             throw new NadException("Error: The received message lenght {" + receivedMessage.length + "} is too short!");
         }
 
-        if (logger.isDebugEnabled()) {
-            logger.debug("NadProtocol: validateResponse - Message Recieved: chars *{}*", message);
-        }
+        logger.debug("NadProtocol: validateResponse - Message Recieved: chars *{}*", message);
         message = message.trim();
         if (message.isEmpty()) {
             return new NadMessage.MessageBuilder().prefix(NadCommand.EMPTY_COMMAND.getPrefix())

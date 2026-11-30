@@ -48,10 +48,8 @@ public class NadAvrHandlerFactory extends BaseThingHandlerFactory {
     @Override
     protected @Nullable ThingHandler createHandler(Thing thing) {
         ThingTypeUID thingTypeUID = thing.getThingTypeUID();
-        if (logger.isDebugEnabled()) {
-            logger.debug("createHandler is comparing {} to list of supported thing types: {}", thingTypeUID,
-                    SUPPORTED_THING_TYPE_UIDS);
-        }
+        logger.debug("createHandler is comparing {} to list of supported thing types: {}", thingTypeUID,
+                SUPPORTED_THING_TYPE_UIDS);
         if (SUPPORTED_THING_TYPE_UIDS.contains(thingTypeUID)) {
             return new NadAvrHandler(thing, stateDescriptionProvider);
         }
