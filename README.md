@@ -1,251 +1,60 @@
-# NAD Electronics - Audio/Video Receiver Binding
+# NAD Binding
 
-![NAD Electronics](doc/NAD_logo_red.png)
-
-This binding integrates NAD Surround Sound Receivers/Amplifiers via **Telnet** using: <ul><li>an IP Ethernet connection on devices that have an Ethernet(LAN) port</li><li>or serial RS-232 interface using an IP to Serial converter (for example Global Cache's [WF2SL](https://www.globalcache.com/products/itach/wf2slspecs/), [IT2SL](https://www.globalcache.com/products/itach/ip2slspecs/), USR IOT's [USR-TCP232-302](https://www.pusr.com/products/1-port-rs232-to-ethernet-converters-usr-tcp232-302.html), etc)</li></ul>
-
-Integration details can be found in the NAD Electronics command protocol documentation  here: [Protocol Integration Documentation](https://nadelectronics.com/software/#Protocol)
-
-## Versions and Installation
-
-This binding lives in its own repository and is built for two openHAB lines:
-
-| openHAB | Branch | Release tags | Java to build |
-|---------|--------|--------------|---------------|
-| 5.x     | `main` | `v5.x.y`     | 21            |
-| 4.x     | `4.x`  | `v4.x.y`     | 17            |
-
-openHAB 5.3 is being tested on the `build-openhab-5.3` branch, which builds against
-5.3.0-SNAPSHOT until 5.3.0 is released. The 5.2 jar is expected to run on 5.3 as well,
-because it does not use any of the Jetty or Jakarta packages that changed in 5.3.
-
-To install, download the jar for your openHAB version from the
-[Releases](https://github.com/dschoepel/openhab-binding-nadavr/releases) page and copy it
-into your openHAB `addons` folder (for example `/usr/share/openhab/addons/`). Remove any
-older `org.openhab.binding.nadavr` jar from that folder first.
-Version 5.3 changes the thing type and channel ids, so Things and Items from an older version must be recreated.
-See [Upgrading from 5.2 and Earlier](#upgrading-from-52-and-earlier).
-
-To build it yourself, check out the branch for your openHAB version and run
-`mvn clean install` with the matching JDK. The jar is written to `target/`.
-
-## Upgrading from 5.2 and Earlier
-
-Version 5.3 renames the thing types and channels to the ids openHAB uses for its add-ons: lower case, with words split by hyphens.
-openHAB cannot carry Things and Items over to new ids, so recreate them:
-
-1. Note the IP address, zone count, tuner and preset settings of each NAD Thing.
-1. Delete the NAD Things. Their Items stay, but lose their links.
-1. Remove the old `org.openhab.binding.nadavr` jar from the `addons` folder, or uninstall the marketplace version, and install the new jar.
-1. Add the receivers again from the Inbox, or create them with the settings you noted.
-1. Link the Items again, or update the channel ids in `.items` files with the tables below.
-
-The preset names file keeps working as it is.
-
-The binding now checks the model of the device after each connection.
-A Thing of a specific model, such as `t778`, stays OFFLINE with a configuration error if another model answers at its IP address, and sends it nothing.
-Use the generic `avr` thing type for a NAD model without its own thing type.
-
-### Thing Types
-
-| Before | Now |
-|--------|-----|
-| `T187` | `t187` |
-| `T765` | `t765` |
-| `T775` | `t775` |
-| `T777` | `t777` |
-| `T778` | `t778` |
-| `T785` | `t785` |
-| `T787` | `t787` |
-| `C427` | `c427` |
-| `nadAvr` | `avr` |
-| `nadUnsupported` | `avr` |
-
-A Thing UID changes the same way, for example `nadavr:T778:824f2cea` becomes `nadavr:t778:824f2cea`.
-
-### Channels
-
-The channel groups keep their ids: `zone1` to `zone4` and `tuner`.
-
-| Before | Now |
-|--------|-----|
-| `volumeDB` | `volume-db` |
-| `listeningMode` | `listening-mode` |
-| `volumeFixed` | `volume-fixed` |
-| `volumeFixedDB` | `volume-fixed-db` |
-| `volumeControl` | `volume-control` |
-| `amFrequency` | `am-frequency` |
-| `fmFrequency` | `fm-frequency` |
-| `fmMute` | `fm-mute` |
-| `fmBlend` | `fm-blend` |
-| `presetDetail` | `preset-detail` |
-| `fmRdsName` | `fm-rds-name` |
-| `fmRdsText` | `fm-rds-text` |
-| `xmChannel` | `xm-channel` |
-| `xmChannelName` | `xm-channel-name` |
-| `xmName` | `xm-artist` |
-| `xmSongTitle` | `xm-song-title` |
-| `dabServiceName` | `dab-service-name` |
-| `dabDlsText` | `dab-dls-text` |
-
-These channels keep their ids: `power`, `source`, `volume`, `mute`, `sleep`, `model`, `band` and `preset`.
-The `sleep` channel is now a Number item (minutes), not a Dimmer.
-
-## Testing
-
-#### NAD T-787 AVR: 
-
-<ul>
-<li>using auto discovery and adding thing via inbox</li>
-<li>via a direct Ethernet (LAN) connection on the receiver via Telnet(TCP)</li> <li> and with an [XM Direct Home Tuner](https://shop.siriusxm.com/support/xm-direct-home-tuner.html) connected to the T-787</li>
-<li>DAB Tuner functionality has been included in the binding, but has not been tested.</li>
-<li>the NAD control protocol is limiting DAB channels to <em>read-only</em>; presets can be used to change stations.</li>
-</ul>  
-
-#### NAD T-778 AVR:  
-
-<ul>
-<li>using auto discovery and adding thing via inbox</li>
-<li>via a direct Ethernet (LAN) connection on the receiver via Telnet(TCP)</li> 
-</ul>  
-
-#### NAD C-427 AM/FM Tuner: 
-
-<ul>
-<li>manually added the tuner thing using the binding</li>
-<li>via a USR-TCP232-302 IP to Serial converter set up as a TCP Server to enable a direct Ethernet (LAN) connection to the Tuner via Telnet(TCP)</li>
-<li><mark>Note: </mark>All NAD RS232 connections require a straight through RS232 cable.  The USR converter has a built-in null modem.  To override this, you will need to connect with a null modem RS232 cable - effectively canceling out the internal null modem and becoming a straight through connection expected by NAD.</li> 
-</ul>  
+This binding controls NAD surround sound receivers and the NAD C 427 tuner.
+It connects over the network with the NAD control protocol, which NAD documents for its Ethernet and RS-232 ports.
+Receivers with an Ethernet port are connected directly.
+Models with only an RS-232 port are connected through a serial to Ethernet converter, such as the USR IOT USR-TCP232-302 or a Global Caché iTach IP2SL.
 
 ## Supported Things
 
-| Thing                       | Type | Description                                             | Connection   | Zones | Tested      |
-| :-------------------------: | :--: | :------------------------------------------------------ | ------------ | :---: | :---------: |
-| ![C-427](doc/NAD-C-427.svg) | C427 | Connection to NAD C-427 AM/FM Tuner                     | Serial RS232 | 1     | &#9989; Yes |
-| ![T-765](doc/NAD-T-765.svg) | T765 | Connection to NAD T-765 Surround Sound Receiver         | Serial RS232 | 4     | &#10060; No |
-| ![T-775](doc/NAD-T-775.svg) | T775 | Connection to NAD T-775 Surround Sound Receiver         | Serial RS232 | 4     | &#10060; No |
-| ![T-785](doc/NAD-T-785.svg) | T785 | Connection to NAD T-778 Surround Sound Receiver         | Serial RS232 | 4     | &#10060; No |
-| ![T-187](doc/NAD-T-187.svg) | T187 | Connection to NAD T-187 Surround Sound Preamp Processor | Ethernet     | 4     | &#10060; No |
-| ![T-777](doc/NAD-T-777.svg) | T777 | Connection to NAD T-777 Surround Sound Receiver         | Ethernet     | 4     | &#10060; No |
-| ![T-778](doc/NAD-T-778.svg) | T778 | Connection to NAD T-778 Surround Sound Receiver         | Ethernet     | 2     | &#9989; Yes |
-| ![T-787](doc/NAD-T-787.svg) | T787 | Connection to NAD T-787 Surround Sound Receiver         | Ethernet     | 4     | &#9989; Yes |
+| Thing type | Device                        | Connection         | Zones | Tuner | Tested |
+|------------|-------------------------------|--------------------|-------|-------|--------|
+| `t187`     | T 187 surround sound preamp   | Ethernet           | 4     | No    | No     |
+| `t765`     | T 765 surround sound receiver | RS-232 (converter) | 4     | Yes   | No     |
+| `t775`     | T 775 surround sound receiver | RS-232 (converter) | 4     | Yes   | No     |
+| `t777`     | T 777 surround sound receiver | Ethernet           | 4     | Yes   | No     |
+| `t778`     | T 778 surround sound receiver | Ethernet           | 2     | No    | Yes    |
+| `t785`     | T 785 surround sound receiver | RS-232 (converter) | 4     | Yes   | No     |
+| `t787`     | T 787 surround sound receiver | Ethernet           | 4     | Yes   | Yes    |
+| `c427`     | C 427 AM/FM stereo tuner      | RS-232 (converter) | 1     | Yes   | Yes    |
+| `avr`      | Other NAD receivers           | Ethernet or RS-232 | 4     | Yes   | No     |
+
+The `avr` thing type is for NAD models without their own thing type that use the same control protocol.
 
 ## Discovery
 
-The binding will auto-discover "supported-things" (via mDNS) that are IP connected to the same network as the Open-Hab server.
+Receivers with an Ethernet port are discovered automatically.
+They announce a telnet service over mDNS, and the binding adds each one to the Inbox with its model, serial number and IP address.
+For a known model, the zone count and tuner setting are filled in.
 
-> The binding will not discover NAD RS232 devices connected via an IP to Serial converter - those will have to be manually installed/configured.
-
-Auto discovered things will list the device details in the thing configuration "properties" section in the OpenHab UI.
-
-<ul><li>Host name</li><li>Serial number (used to create unique thing UID)</li><li>The maximum number of zones the receiver supports</li><li>Model Id ("Type" in supported things)</li><li>Vendor</li></ul>
-
-## Binding Configuration
-
-The binding can auto-discover the NAD AVRs present on your local network. The auto-discovery is enabled by default. To disable it, you can create a file in the services directory called nadavr.cfg with the following content:
-
-```ruby
-# Configuration for the nadavr binding
-# 
-# Auto discovery parameter 
-# true to enable, false to disable  
-org.openhab.nadavr:enableAutoDiscovery=false
-```
-
-This configuration parameter only controls the NAD AVR auto-discovery process, not the openHAB auto-discovery. Moreover, if the openHAB auto-discovery is disabled, the NAD AVR auto-discovery is disabled too.
+Devices connected through a serial to Ethernet converter cannot be discovered.
+Add them manually.
 
 ## Thing Configuration
 
-The NAD AVR thing has the following configuration parameters:
+| Parameter             | Type    | Description                                                                                     | Default | Required | Advanced |
+|-----------------------|---------|-------------------------------------------------------------------------------------------------|---------|----------|----------|
+| `ipAddress`           | text    | IP address of the receiver, or of the serial to Ethernet converter it is connected to           |         | Yes      | No       |
+| `telnetPort`          | integer | TCP port of the receiver or converter                                                           | 23      | No       | Yes      |
+| `zoneCount`           | integer | Number of zones to show channels for, including the main zone, from 1 to the zones of the model | 1       | No       | No       |
+| `enableTunerSupport`  | boolean | Read and control the built-in tuner                                                             | false   | No       | No       |
+| `refreshInterval`     | integer | Seconds between full refreshes of all channels, 0 to refresh only after connecting              | 0       | No       | Yes      |
+| `enablePresetNames`   | boolean | Show the tuner preset names from the preset names file                                          | false   | No       | Yes      |
+| `presetNamesFilePath` | text    | Path of the preset names file, absolute or relative to the openHAB configuration folder         |         | No       | Yes      |
 
-| Parameter | Parameter Id | Req/Opt | Description | Default | Type | Accepted Values |
+The receiver reports every change by itself, so `refreshInterval` is rarely needed.
+If you set it, use 60 seconds or more.
 
-| :--  | :-- | :-: | :-- | :-: | :-: | :-- |
+After connecting, the binding asks the device for its model.
+A thing of a specific model, such as `t778`, stays OFFLINE with a configuration error if a different model answers at its address, and sends it nothing.
 
-| Refresh Interval\* | refreshInterval | Optional | The refresh interval in **seconds** for polling the receiver settings (0=disabled) to update item details. | 0 | Integer | 0 = disabled, Greater Than 0 = enabled |
+### Tuner Preset Names
 
-==Refresh Interval== is optional and normally not needed; 0 is the recommended setting. The binding already reads the receiver's state when it connects, and again whenever a zone powers on. FM RDS text is read every 3 seconds while a powered-on zone is using the tuner, independently of this setting.
-
-| Zone Count of the Receiver | zoneCount | Required | User can configure number of zones. For example: If the receiver has 4 zones, but your only using Main and Zone2, setting this at 2 reduces the number of channels the binding needs to keep track of.  | 1 | Integer | 1 up to maxZones listed in Thing properties |
-
-| IP Address | ipAddress   | Required | The IPv4 address assigned the the NAD Receiver | | String | Any valid IPv4 address |
-
-| Port      | telnetPort   | Required | The network port for Telnet connection | 23 | Integer | Any valid TCP port number |
-
-| Enable Preset Detail\* | enablePresetNames | Optional | User has provided an xml file listing details for tuner presets | false | Boolean | true or false |
-
-| Preset Names File\* | presetNamesFilePath | Optional, <br />Required if enablePresetNames = true | File Name containing preset name details including path e.g. ```/etc/openhab/scripts/Preset_Names.xml``` | | String | Valid path and file name |
-
-\* hidden unless "Show advanced" checked on UI 
-
-Since the NAD control protocol does not provide a means to retrieve the descriptive information for tuner presets, this binding provides the option to let the user create a file that can be used to give more meaning to the tuner preset channel.
-
-**Note:** _If the NAD device does not have a tuner, then tuner preset name information will be ignored._
-
-#### Preset Names XML file Example 
-
-Tuner preset descriptions can be stored in an xml file that is then used to override the default (P01 - P40) options you're provided when selecting the tuner preset channel. 
-
-**Steps to create file:**
-
-<table>
-<tr>
-<th> Step </th> <th> Instructions </th>
-</tr>
-<tr>
-<td> 01 </td>
-<td> The template and schema files provided below should be used to simplify creating the preset names file. <ul> <li>Template <a href="doc/Preset_Names.xml">Preset_Names.xml</a> </li><li>Schema <a href="doc/NAD_Preset_Names.xsd">NAD_Preset_Names.xsd</a></li></ul>Follow the links to copy the source code. </td>
-</tr>
-<tr>
-<td> 02 </td>
-<td>Open an editor capable of working with and validating XML files like Visual Studio Code, Notepad++.</td>
-</tr>
-<tr>
-<td> 03 </td>
-<td>
-
-Decide where you will store the two files you will create.  Recommend you save them in ```/etc/openhab/scripts/``` folder on your OpenHab system.
-
-</td>
-</tr>
-<tr>
-<td> 04 </td>
-<td>
-
-Open a new file, name it ```Preset_Names``` saving it with the .xml extension. <br> Open another new file, name it ```NAD_Preset_Names``` saving it with the .xsd extension
-
-</td>
-</tr>
-<tr>
-<td> 05 </td>
-<td>
-
-Click on the link for the Schema file, copy and paste the entire contents of the file into your ```NAD_Preset_Names.xsd``` file and save it.
-
-</td>
-</tr>
-<tr>
-<td> 06 </td>
-<td>
-
-Click on the link for the Template file, copy and paste the entire contents of the file into your ```Preset_Names.xml``` file and save it.
-
-</td>
-</tr>
-<tr>
-<td> 07 </td>
-<td>
-
-Edit the ```Preset_Names.xml``` file with your preset details, replacing the template examples with your details. <br> Depending on the editor, you may or may not have to define where to find the schema to validate your entries.
-
-</td>
-</tr>
-<tr>
-<td> 08 </td>
-<td>
-The basic XML format should have at the minimum, one or more presets (i.e. child elements) defined between the &lttunerPresets&gt root element.
+The NAD control protocol can recall a preset by its number, but cannot read what the preset is.
+To see a station name instead of a number, list the presets in an XML file:
 
 ```xml
+<?xml version="1.0" encoding="UTF-8"?>
 <tunerPresets>
     <preset id="01">
         <band>FM</band>
@@ -257,227 +66,228 @@ The basic XML format should have at the minimum, one or more presets (i.e. child
         <frequency>1150</frequency>
         <name>WHBY</name>
     </preset>
-    <preset id="03">
-        <band>XM</band>
-        <frequency>26</frequency>
-        <name>Classic Vinyl</name>
-    </preset>
 </tunerPresets>
 ```
 
-</td>
-</tr>
-<tr>
-<td> 09 </td>
-<td>XML validation will check for:
-<table>
-<tr>
-<th> Element</th><th>Type</th><th> Validation Test </th>
-</tr>
-<tr>
-<td>id</td><td>Integer</td><td> Two digits 01-40</td>
-</tr>
-<tr>
-<td>band</td><td>String</td><td>FM, AM, XD, or DAB</td>
-</tr>
-<tr>
-<td>frequency</td><td>String</td><td>1-6 characters long</td>
-</tr>
-<tr>
-<td>name</td><td>String</td><td>1-20 characters long</td>
-</tr>
-</table>
-</td>
-</tr>
-<tr>
-<td>10</td><td>
+| Element     | Content                                     |
+|-------------|---------------------------------------------|
+| `id`        | Preset number with two digits, `01` to `40` |
+| `band`      | `FM`, `AM`, `XM` or `DAB`                   |
+| `frequency` | Frequency, or channel number on XM          |
+| `name`      | Station name, up to 20 characters           |
 
-Update the NAD Thing configuration with the preset name file including path e.g. ```/etc/openhab/scripts/Preset_Names.xml``` by clicking on the _Show advanced_ checkbox to display prompts for the tuner preset details.<ul><li>Toggle the Enable Preset Detail switch to On</li><li>Enter the preset name file including path in the Preset Name File prompt</li><li>Save the configuration; the file will be validated by the binding; and check for any error messages</li><li>If the file was found and is a valid format, the binding will be in an Online state</li></ul> 
+A [template](doc/Preset_Names.xml) and an [XML schema](doc/NAD_Preset_Names.xsd) are available to check the file in an XML editor.
 
-</td>
-</tr>
-</table>
+Save the file, for example as `scripts/Preset_Names.xml` in the openHAB configuration folder (`/etc/openhab/scripts/Preset_Names.xml` on Linux).
+Then turn on `enablePresetNames` and set `presetNamesFilePath` to the file.
+The file is read when the thing starts.
+If it is missing or not valid, the thing stays OFFLINE with a configuration error that names the problem.
 
 ## Channels
 
-NAD AVR Thing Channels are listed by Group
+Channels marked as advanced are shown in the UI when _Show advanced_ is selected.
 
-**Zone 1 (Main)**
+### Main Zone (`zone1`) of the Receivers
 
-| Channel Type UID      | Item Type | Access Mode | Description                                   |
-| :-------------------- | :-------- | :---------: | :-------------------------------------------- |
-| zone1#power           | Switch    | RW          | Main power on/off                             |
-| zone1#source          | String    | RW          | Input source for the Main zone ("1" - "10")   |
-| zone1#volume          | Dimmer    | RW          | Volume level for the main zone (1% - 100%)    |
-| zone1#volumeDB        | Number    | RW          | Volume level of the main zone (-99 to +19 dB) |
-| zone1#mute            | Switch    | RW          | Main volume mute on/off                       |
-| zone1#listeningMode\* | String    | RW          | The main listening mode for this AVR          |
+| Channel          | Type   | Read/Write | Description                                                            | Advanced |
+|------------------|--------|------------|------------------------------------------------------------------------|----------|
+| `power`          | Switch | RW         | Power of the zone                                                      | No       |
+| `source`         | String | RW         | Input source, `1` to `10`, shown with the input names of the receiver  | No       |
+| `volume`         | Dimmer | RW         | Volume in percent of the range from -99 dB to +19 dB                   | No       |
+| `volume-db`      | Number | RW         | Volume in dB, from -99 to +19                                          | No       |
+| `mute`           | Switch | RW         | Mute                                                                   | No       |
+| `listening-mode` | String | RW         | Surround mode                                                          | Yes      |
+| `sleep`          | Number | RW         | Minutes until the sleep timer switches the receiver off, 0 for off     | No       |
 
-\* hidden unless "Show advanced" checked on UI
+### Zones 2 to 4 (`zone2`, `zone3`, `zone4`) of the Receivers
 
-**Zone 2**
+| Channel           | Type   | Read/Write | Description                                                         | Advanced |
+|-------------------|--------|------------|---------------------------------------------------------------------|----------|
+| `power`           | Switch | RW         | Power of the zone                                                   | No       |
+| `source`          | String | RW         | Input source, `1` to `10`, or `11` for the local input of the zone  | No       |
+| `volume`          | Dimmer | RW         | Volume in percent of the range from -99 dB to +19 dB                | No       |
+| `volume-db`       | Number | RW         | Volume in dB, from -99 to +19                                       | No       |
+| `mute`            | Switch | RW         | Mute                                                                | No       |
+| `volume-control`  | String | RW         | `Variable` or `Fixed` volume                                        | Yes      |
+| `volume-fixed`    | Dimmer | RW         | Volume while volume control is `Fixed`, in percent                  | Yes      |
+| `volume-fixed-db` | Number | RW         | Volume while volume control is `Fixed`, in dB                       | Yes      |
 
-| Channel Type UID    | Item Type | Access Mode | Description                                        |
-| :------------------ | :-------- | :---------: | :------------------------------------------------- |
-| zone2#power         | Switch    | RW          | Zone 2 power on/off                                |
-| zone2#source        | String    | RW          | Input source for zone 2 ("1" - "11")               |
-| zone2#volume        | Dimmer    | RW          | Variable volume level for zone 2 (1% - 100%)       |
-| zone2#volumeDB      | Number    | RW          | Variable volume level for zone 2 (-99 to +19 dB)   |
-| zone2#mute          | Switch    | RW          | Zone 2 volume mute on/off                          |
-| zone2#volumeFixedDB | Number    | RW          | Fixed volume level for zone 2 (-99 to +19 dB)      |
-| zone2#volumeFixed   | Dimmer    | RW          | Fixed volume level for zone 2 (1% - 100%)          |
-| zone2#volumeControl | String    | RW          | Volume control setting for zone 2 (Fixed/Variable) |
+Zones above `zoneCount` have no channels.
 
-**Zone 3**
+### Tuner (`tuner`) of the Receivers
 
-| Channel Type UID    | Item Type | Access Mode | Description                                        |
-| :------------------ | :-------- | :---------: | :------------------------------------------------- |
-| zone3#power         | Switch    | RW          | Zone 3 power on/off                                |
-| zone3#source        | String    | RW          | Input source for zone 3 ("1" - "11")               |
-| zone3#volume        | Dimmer    | RW          | Variable volume level for zone 3 (1% - 100%)       |
-| zone3#volumeDB      | Number    | RW          | Variable volume level for zone 3 (-99 to +19 dB)   |
-| zone3#mute          | Switch    | RW          | Zone 3 volume mute on/off                          |
-| zone3#volumeFixedDB | Number    | RW          | Fixed volume level for zone 3 (-99 to +19 dB)      |
-| zone3#volumeFixed   | Dimmer    | RW          | Fixed volume level for zone 3 (1% - 100%)          |
-| zone3#volumeControl | String    | RW          | Volume control setting for zone 3 (Fixed/Variable) |
+These channels are updated when `enableTunerSupport` is on.
 
-**Zone 4**
+| Channel            | Type   | Read/Write | Description                                                                 | Advanced |
+|--------------------|--------|------------|-----------------------------------------------------------------------------|----------|
+| `band`             | String | RW         | Band: `FM`, `AM`, `XM` or `DAB`                                             | No       |
+| `am-frequency`     | Number | RW         | AM frequency in kHz                                                         | No       |
+| `fm-frequency`     | Number | RW         | FM frequency in MHz                                                         | No       |
+| `fm-mute`          | Switch | RW         | Mutes weak FM stations while searching                                      | No       |
+| `preset`           | String | RW         | Recalls a preset, `1` to `40`, shown with the preset names if set           | No       |
+| `preset-detail`    | String | R          | Band, frequency and name of the current preset, from the preset names file  | No       |
+| `fm-rds-name`      | String | R          | Name the FM station sends by RDS                                            | No       |
+| `fm-rds-text`      | String | R          | Text the FM station sends by RDS, such as the song playing                  | No       |
+| `xm-channel`       | String | RW         | XM channel number                                                           | Yes      |
+| `xm-channel-name`  | String | R          | Name of the XM channel                                                      | Yes      |
+| `xm-artist`        | String | R          | Artist playing on XM                                                        | Yes      |
+| `xm-song-title`    | String | R          | Song playing on XM                                                          | Yes      |
+| `dab-service-name` | String | R          | Name of the DAB station                                                      | Yes      |
+| `dab-dls-text`     | String | R          | Text the DAB station sends, such as the song playing                        | Yes      |
 
-| Channel Type UID    | Item Type | Access Mode | Description                                        |
-| :------------------ | :-------- | :---------: | :------------------------------------------------- |
-| zone4#power         | Switch    | RW          | Zone 4 power on/off                                |
-| zone4#source        | String    | RW          | Input source for zone 4 ("1" - "11")               |
-| zone4#volume        | Dimmer    | RW          | Variable volume level for zone 4 (1% - 100%)       |
-| zone4#volumeDB      | Number    | RW          | Variable volume level for zone 4 (-99 to +19 dB)   |
-| zone4#mute          | Switch    | RW          | Zone 4 volume mute on/off                          |
-| zone4#volumeFixedDB | Number    | RW          | Fixed volume level for zone 4 (-99 to +19 dB)      |
-| zone4#volumeFixed   | Dimmer    | RW          | Fixed volume level for zone 4 (1% - 100%)          |
-| zone4#volumeControl | String    | RW          | Volume control setting for zone 4 (Fixed/Variable) |
+XM and DAB need a receiver with the XM or DAB option.
+The NAD control protocol can only read DAB stations; use presets to change them.
 
-**Tuner**
+### C 427 Tuner
 
-| Channel Type UID       | Item Type | Access Mode | Description                                                                                          |
-| :--------------------- | :-------- | :---------: | :--------------------------------------------------------------------------------------------------- |
-| tuner#band             | String    | RW          | Tuner broadcast band (AM, FM, XM, or DAB)                                                            |
-| tuner#amFrequency      | Number    | RW          | Tuner AM Frequency setting (540 kHz - 1700 kHz)                                                      |
-| tuner#fmFrequency      | Number    | RW          | Tuner FM Frequency setting (88.1 mHz - 108.1 mHz)                                                    |
-| tuner#fmMute           | Switch    | RW          | Tuner FM Mute mode filters weak signals when set to On                                               |
-| tuner#preset           | String    | RW          | Recall a tuner preset ("1" - "40").  If a preset has not been defined on the AVR, sending that value will be ignored when sent to the AVR. |
-| tuner#presetDetail     | String    | R           | Tuner preset detail (requires user defined file to supply details) format will be "Band-Freq/Channel-Name" (.e.g. FM 105.7 WAPL, XM 26 Classic Vinyl) |
-| tuner#fmRdsText        | String    | R           | Tuner FM Radio Data System Radio text readout                                                        |
-| tuner#xmChannel\*      | String    | RW          | XM Channel number (None, "0"-"255")                                                                  |
-| tuner#xmChannelName\*  | String    | R           | XM Channel Name assigned to channel                                                                  |
-| tuner#xmName\*         | String    | R           | XM Performing Artist Name currently playing                                                          |
-| tuner#xmSongTitle\*    | String    | R           | XM Song Title currently playing                                                                      |
-| tuner#dabServiceName\* | String    | R           | DAB Broadcast station service name or id                                                             |
-| tuner#dabDlsText\*     | String    | R           | Tuner DAB Dynamic Label Segment (DLS) text feed for information on music titles, program or station  |
-
-\* hidden unless "Show advanced" checked on UI
+| Group   | Channel         | Type   | Read/Write | Description                                                     |
+|---------|-----------------|--------|------------|-----------------------------------------------------------------|
+| `zone1` | `power`         | Switch | RW         | Power of the tuner                                              |
+| `zone1` | `model`         | String | R          | Model reported by the tuner                                     |
+| `zone1` | `sleep`         | Number | RW         | Minutes until the sleep timer switches the tuner off, 0 for off |
+| `tuner` | `band`          | String | RW         | Band: `FM` or `AM`                                              |
+| `tuner` | `am-frequency`  | Number | RW         | AM frequency in kHz                                             |
+| `tuner` | `fm-frequency`  | Number | RW         | FM frequency in MHz                                             |
+| `tuner` | `fm-mute`       | Switch | RW         | Mutes weak FM stations while searching                          |
+| `tuner` | `fm-blend`      | Switch | RW         | Reduces noise on weak FM stations while keeping some stereo     |
+| `tuner` | `preset`        | String | RW         | Recalls a preset, `1` to `40`                                   |
+| `tuner` | `preset-detail` | String | R          | Band, frequency and name of the current preset                  |
+| `tuner` | `fm-rds-name`   | String | R          | Name the FM station sends by RDS                                |
+| `tuner` | `fm-rds-text`   | String | R          | Text the FM station sends by RDS                                |
 
 ## Full Example
 
-example.things
+### `nad.things`
+
+```java
+Thing nadavr:t787:livingroom "NAD T 787" [ ipAddress="192.168.0.144", zoneCount=2, enableTunerSupport=true, enablePresetNames=true, presetNamesFilePath="scripts/Preset_Names.xml" ]
+Thing nadavr:c427:kitchen "NAD C 427" [ ipAddress="192.168.0.145", enableTunerSupport=true ]
+```
+
+### `nad.items`
+
+```java
+Group  gNadT787         "NAD T 787"             <receiver>         ["Receiver"]
+
+Switch NAD_Main_Power   "Main Power"            <switch>           (gNadT787) ["Control", "Power"]       { channel="nadavr:t787:livingroom:zone1#power" }
+String NAD_Main_Source  "Main Source [%s]"      <player>           (gNadT787) ["Control", "Mode"]        { channel="nadavr:t787:livingroom:zone1#source" }
+Dimmer NAD_Main_Volume  "Main Volume [%d %%]"   <soundvolume>      (gNadT787) ["Control", "SoundVolume"] { channel="nadavr:t787:livingroom:zone1#volume" }
+Switch NAD_Main_Mute    "Main Mute"             <soundvolume_mute> (gNadT787) ["Switch", "SoundVolume"]  { channel="nadavr:t787:livingroom:zone1#mute" }
+Switch NAD_Zone2_Power  "Zone 2 Power"          <switch>           (gNadT787) ["Control", "Power"]       { channel="nadavr:t787:livingroom:zone2#power" }
+String NAD_Zone2_Source "Zone 2 Source [%s]"    <player>           (gNadT787) ["Control", "Mode"]        { channel="nadavr:t787:livingroom:zone2#source" }
+Dimmer NAD_Zone2_Volume "Zone 2 Volume [%d %%]" <soundvolume>      (gNadT787) ["Control", "SoundVolume"] { channel="nadavr:t787:livingroom:zone2#volume" }
+String NAD_Tuner_Band   "Band [%s]"                                (gNadT787) ["Control", "Mode"]        { channel="nadavr:t787:livingroom:tuner#band" }
+String NAD_Tuner_Preset "Preset [%s]"                              (gNadT787) ["Control", "Channel"]     { channel="nadavr:t787:livingroom:tuner#preset" }
+String NAD_Tuner_Rds    "RDS Text [%s]"         <text>             (gNadT787) ["Status", "Info"]         { channel="nadavr:t787:livingroom:tuner#fm-rds-text" }
+```
+
+### `nad.sitemap`
 
 ```perl
-Thing nadavr:T787:1 "NAD T-787" [ zoneCount=4, ipAddress="192.168.0.144", port=23, enablePresetNames=true, presetNamesFilePath="/etc/openhab/scripts/Preset_Names.xml" ]
-```
-
-example.items
-
-```java
-// Main zone items
-Switch    NADT787_Zone1Power        "Main power"             {channel="nadavr:T787:1:zone1#power"}
-String    NADT787_Zone1Source       "Main input source"      {channel="nadavr:T787:1:zone1#source"}
-Dimmer    NADT787_Zone1Volume       "Main volume"            {channel="nadavr:T787:1:zone1#volume"}
-Switch    NADT787_Zone1Mute         "Main mute"              {channel="nadavr:T787:1:zone1#mute"}
-// Zone 2 items
-Switch    NADT787_Zone2Power        "Zone 2 power"           {channel="nadavr:T787:1:zone1#power"}
-Dimmer    NADT787_Zone2Volume       "Zone 2 volume"          {channel="nadavr:T787:1:zone1#volume"}
-Switch    NADT787_Zone2Mute         "Zone 2 mute"            {channel="nadavr:T787:1:zone1#mute"}
-String    NADT787_Zone2Source       "Zone 2 input source"    {channel="nadavr:T787:1:zone2#source"}
-// Tuner items
-String    NADT787_TunerBand         "Tuner band"             {channel="nadavr:T787:1:tuner#band"}
-String    NADT787_TunerPreset       "Tuner preset"           {channel="nadavr:T787:1:tuner#preset"}
-String    NADT787_TunerFmRdsText    "Tuner FM rds text"      {channel="nadavr:T787:1:tuner#fmRdsText"}
-```
-
-example.sitemap
-
-```java
-sitemap nadavr label="OH3.3.0 NAD AVR Binding Sitemap Example" 
-    {
-        Frame {
-            Text label="NAD T-787 Surround Sound Receiver" {
-                Frame label="Main" {
-                   Default item=NADT787_Zone1Power label="Power on/off"
-                    Default item=NADT787_Zone1Source label="Input Source"
-                    Default item=NADT787_Zone1Volume label="Volume"
-                    Default item=NADT787_Zone1Mute label="Volume Mute" 
-                }
-
-                Frame label="Zone 2" {
-                    Default item=NADT787_Zone2Power label="Power on/off"
-                    Default item=NADT787_Zone2Source label="Input Source"
-                    Default item=NADT787_Zone2Volume label="Volume"
-                    Default item=NADT787_Zone2Mute label="Volume Mute"
-                }
-
-                Frame label="Tuner"{
-                    Default item=NADT787_TunerBand label="Broadcast Band"
-                    Default item=NADT787_TunerPreset label="Preset"
-                    Default item=NADT787_TunerFmRdsText label="FM RDS Text Stream"
-                }
-            }
-        }
+sitemap nad label="NAD" {
+    Frame label="Main Zone" {
+        Switch    item=NAD_Main_Power
+        Selection item=NAD_Main_Source visibility=[NAD_Main_Power==ON]
+        Slider    item=NAD_Main_Volume visibility=[NAD_Main_Power==ON]
+        Switch    item=NAD_Main_Mute   visibility=[NAD_Main_Power==ON]
+    }
+    Frame label="Zone 2" {
+        Switch    item=NAD_Zone2_Power
+        Selection item=NAD_Zone2_Source visibility=[NAD_Zone2_Power==ON]
+        Slider    item=NAD_Zone2_Volume visibility=[NAD_Zone2_Power==ON]
+    }
+    Frame label="Tuner" {
+        Switch    item=NAD_Tuner_Band mappings=[AM="AM", FM="FM"]
+        Selection item=NAD_Tuner_Preset
+        Text      item=NAD_Tuner_Rds  visibility=[NAD_Main_Power==ON AND NAD_Tuner_Band=="FM"]
+    }
 }
 ```
 
-## Additional Considerations and Reference Documentation
+## Notes
 
-### Considerations
+- Input names set on the receiver, in its setup menu or with the NAD app, are shown as the options of the `source` channels.
+- An RS-232 device needs a straight-through serial connection.
+  Some converters, such as the USR-TCP232-302, have a built-in null modem; use a null modem cable with them, which cancels it out.
+- The NAD T 777 v3 has no XM or DAB tuner.
+- The binding checks that the device replies.
+  If it is silent for 25 seconds, the thing goes OFFLINE and the binding reconnects every 10 seconds.
+  A device in standby still replies, so it stays ONLINE with power OFF.
 
-<ul>
-<li> If setting a refresh interval, be careful not to set the interval too short as it will likely impact the performance of our OpenHab environment.  Anything less than 60 seconds is not recommended.  Only use this if the channels are not being updated as you would expect them to be.</li> 
-<li>Channels for the Main listening mode, XM and DAB tuner bands are flagged as Advanced.  To work with/view them in the OpenHab UI, tick the "Show advanced" box on the screen.</li>
-<li>The NAD T-777v3 does not support XM or DAB tuner channels.</li>
-<li>If custom input names are set/configured on the AVR (can be done outside of binding using the AVR configuration menu or <a href="https://apps.apple.com/us/app/nad-a-v-remote/id626998469">NAD App</a>, they will be used for the zone(s) source names channels.</li>
-</ul>
+## Upgrading from 5.2 and Earlier
 
-### Reference Documentation
+Version 5.3 renames the thing types and channels to the ids openHAB uses for its add-ons: lower case, with words split by hyphens.
+openHAB cannot carry Things and Items over to new ids, so recreate them:
 
-<table>
-<tr><th>Item</th><th>Documents</th></tr>
-<tr><td><a href="https://nadelectronics.com/software/#Protocol">NAD Protocol Documentation</a></td>
-<td><a href="doc/nad_ethernet_rs232_spec_2.03.pdf">NAD RS232/Ethernet Spec</a></td>
-</tr>
-<tr><td><a href="https://nadelectronics.com/product/c-427-stereo-am-fm-tuner/">C-427 AM/FM Tuner</a></td>
-<td><a href="doc/C427_Commands.pdf">NAD C-427 Commands</a></td>
-</tr>
-<tr><td><a href="https://nadelectronics.com/product/t-765-av-surround-sound-receiver/">T-765 A/V Surround Sound Receiver</a></td>
-<td><a href="doc/T765_Commands.pdf">NAD T-765 Commands</a></td>
-</tr>
-</tr>
-<tr><td><a href="https://nadelectronics.com/product/t-775-av-surround-sound-receiver/">T-775 A/V Surround Sound Receiver</a></td>
-<td><a href="doc/T775_Commands.pdf">NAD T-775 Commands</a></td>
-</tr>
-</tr>
-<tr><td><a href="https://nadelectronics.com/product/t-785-av-surround-sound-receiver/">T-785 A/V Surround Sound Receiver</a></td>
-<td><a href="doc/T785_Commands.pdf">NAD T-785 Commands</a></td>
-</tr>
-</tr>
-<tr><td><a href="https://nadelectronics.com/product/t-187-surround-sound-preamp-processor/">T-187 Surround Sound Preamp Processor</a></td>
-<td><a href="doc/T187_Commands.pdf">NAD T-187 Commands</a></td>
-</tr>
-</tr>
-<tr><td><a href="https://nadelectronics.com/product/t-777-av-surround-sound-receiver/">T-777 A/V Surround Sound Receiver</a></td>
-<td><a href="doc/T777_Commands.pdf">NAD T-777 Commands</a></td>
-</tr>
-</tr>
-<tr><td><a href="https://nadelectronics.com/product/t-777-av-surround-sound-receiver/">T-778 A/V Surround Sound Receiver</a></td>
-<td><a href="doc/T778_Commands.pdf">NAD T-778 Commands</a></td>
-</tr>
-</tr>
-<tr><td><a href="https://nadelectronics.com/product/t-787-av-surround-sound-receiver/">T-787 A/V Surround Sound Receiver</a></td>
-<td><a href="doc/T787_Commands.pdf">NAD T-787 Commands</a></td>
-</tr>
-</table>
+1. Note the IP address, zone count, tuner and preset settings of each NAD Thing.
+1. Delete the NAD Things. Their Items stay, but lose their links.
+1. Remove the old `org.openhab.binding.nadavr` jar from the `addons` folder, or uninstall the marketplace version, and install the new version.
+1. Add the receivers again from the Inbox, or create them with the settings you noted.
+1. Link the Items again, or update the channel ids in `.items` files with the tables below.
+
+The preset names file keeps working as it is.
+
+### Thing Types
+
+| Before           | Now    |
+|------------------|--------|
+| `T187`           | `t187` |
+| `T765`           | `t765` |
+| `T775`           | `t775` |
+| `T777`           | `t777` |
+| `T778`           | `t778` |
+| `T785`           | `t785` |
+| `T787`           | `t787` |
+| `C427`           | `c427` |
+| `nadAvr`         | `avr`  |
+| `nadUnsupported` | `avr`  |
+
+A Thing UID changes the same way, for example `nadavr:T778:824f2cea` becomes `nadavr:t778:824f2cea`.
+
+### Channels
+
+The channel groups keep their ids: `zone1` to `zone4` and `tuner`.
+
+| Before           | Now                |
+|------------------|--------------------|
+| `volumeDB`       | `volume-db`        |
+| `listeningMode`  | `listening-mode`   |
+| `volumeFixed`    | `volume-fixed`     |
+| `volumeFixedDB`  | `volume-fixed-db`  |
+| `volumeControl`  | `volume-control`   |
+| `amFrequency`    | `am-frequency`     |
+| `fmFrequency`    | `fm-frequency`     |
+| `fmMute`         | `fm-mute`          |
+| `fmBlend`        | `fm-blend`         |
+| `presetDetail`   | `preset-detail`    |
+| `fmRdsName`      | `fm-rds-name`      |
+| `fmRdsText`      | `fm-rds-text`      |
+| `xmChannel`      | `xm-channel`       |
+| `xmChannelName`  | `xm-channel-name`  |
+| `xmName`         | `xm-artist`        |
+| `xmSongTitle`    | `xm-song-title`    |
+| `dabServiceName` | `dab-service-name` |
+| `dabDlsText`     | `dab-dls-text`     |
+
+These channels keep their ids: `power`, `source`, `volume`, `mute`, `sleep`, `model`, `band` and `preset`.
+The `sleep` channel is now a Number item (minutes), not a Dimmer.
+
+## Reference Documentation
+
+- [NAD control protocol documentation](https://nadelectronics.com/software/#Protocol) on the NAD website
+- [Archived copies](https://github.com/dschoepel/openhab-binding-nadavr/tree/v5.2.1/doc) of the protocol specification and the command lists of the supported models
+
+## Installing from This Repository
+
+This section applies to the standalone repository and is not part of the openHAB add-on documentation.
+
+| openHAB | Branch  | Release tags | Java to build |
+|---------|---------|--------------|---------------|
+| 5.x     | `main`  | `v5.x.y`     | 21            |
+| 4.x     | `4.x`   | `v4.x.y`     | 17            |
+
+Download the jar for your openHAB version from the [Releases](https://github.com/dschoepel/openhab-binding-nadavr/releases) page and copy it into the openHAB `addons` folder, for example `/usr/share/openhab/addons/`.
+Remove any older `org.openhab.binding.nadavr` jar from that folder first.
+
+To build it yourself, check out the branch for your openHAB version and run `mvn clean install` with the matching JDK.
+The jar is written to `target/`.

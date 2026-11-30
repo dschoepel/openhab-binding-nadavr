@@ -10,6 +10,21 @@
 - Tested on openHAB 5.3.0-SNAPSHOT (29 Nov 2026 build) with a T-778 and a C-427 tuner:
   discovery, control, tuner presets, and going offline and back online.
 
+Reworked to meet the openhab-addons requirements (branch `addon-ready`):
+
+- **Breaking:** thing type and channel ids are lower case with hyphens (`t778`,
+  `volume-db`, ...). Things and Items must be recreated; see the Upgrade section of the README.
+- The binding checks the model of the device after each connection and sends nothing to a
+  different model.
+- A device that stops replying goes OFFLINE after about 25 s; reconnects every 10 s.
+- New channels: sleep timer, FM station name (RDS) and FM blend on the C427.
+- Fixed: discovery hang on unknown models, 100% CPU after the receiver closed the
+  connection, work continuing after a Thing was disabled, input names shared between
+  receivers, queries and volume steps sent in a format the receiver ignores.
+- The preset names file is read once, safely, and a relative path is resolved against the
+  openHAB configuration folder.
+- 44 unit tests; README rewritten; NAD documents moved to the `v5.2.1` tag.
+
 ## 5.2.1 - 2026-11-29
 
 - Added the missing text for the two connection error statuses, which showed as
