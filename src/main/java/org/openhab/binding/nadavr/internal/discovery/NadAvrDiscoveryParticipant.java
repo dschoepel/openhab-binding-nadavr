@@ -216,7 +216,7 @@ public class NadAvrDiscoveryParticipant implements MDNSDiscoveryParticipant {
      * @return maxZones for the device
      */
     private int getMaxZonesForModel(String model) {
-        int maxZones = 2;
+        int maxZones = 4;
         for (NadModel supportedModel : NadModel.values()) {
             if (supportedModel.getId().equals(model)) {
                 maxZones = supportedModel.getMaxZones();

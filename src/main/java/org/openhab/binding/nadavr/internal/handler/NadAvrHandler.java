@@ -230,6 +230,10 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      * @return true indicating all checks passed or false when there are errors to be addressed
      */
     public boolean checkConfiguration(NadAvrConfiguration config) {
+        if (config.ipAddress.isBlank()) {
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "The IP address of the receiver is not set.");
+            return false;
+        }
         // Check that zone count is within the supported range 1 - max zones for this model
         int maxZones = getMaxZonesForModel(thing.getThingTypeUID().getId());
         if (config.getZoneCount() < 1 || config.getZoneCount() > maxZones) {
@@ -262,14 +266,14 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
     }
 
     /**
-     * Method to get the maximum number of zones for the NAD thing's model. The default is 2 zones if the model
-     * is not found in {@link NadModel.java}
+     * Method to get the maximum number of zones for the NAD thing's model. A model that is not in {@link NadModel}
+     * uses the generic thing type, which has 4 zones
      *
      * @param model - NAD AVR thing model number
      * @return maximum physical zones this NAD model has
      */
     public int getMaxZonesForModel(String model) {
-        int maxZones = 2;
+        int maxZones = 4;
         for (NadModel supportedModel : NadModel.values()) {
             if (supportedModel.getId().equals(model)) {
                 maxZones = supportedModel.getMaxZones();
@@ -313,9 +317,6 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         // construct a set with the existing channel type UIDs, to quickly check
         Set<String> currentChannels = new HashSet<>();
         channels.forEach(channel -> currentChannels.add(channel.getUID().getId()));
-        // Make sure list of channels is clean by removing and adding them
-        editThing().withoutChannels(channels);
-        editThing().withChannels(channels);
         // Initialize empty List to hold channels to be removed
         Set<Entry<String, ChannelTypeUID>> channelsToRemove = new HashSet<>();
         // Process of adding or removing zones based on number set in the thing configuration
@@ -846,7 +847,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                             NadCommand.VOLUME_CONTROL_QUERY, NadCommand.VOLUME_FIXED_QUERY));
             // Refresh zone state information
             for (NadCommand nadCmd : nadZoneRefreshCmds) {
-                if (nadCmd.getOperator() == NAD_QUERY) {
+                if (NAD_QUERY.equals(nadCmd.getOperator())) {
                     logger.debug("------- >>> NADcmd = {}", nadCmd);
                     for (int zone = 1; zone <= config.getZoneCount(); zone++) {
                         switch (zone) {
@@ -1044,7 +1045,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
 
         // Refresh tuner state information
         for (NadCommand nadTunerCmd : nadTunerRefreshCmds) {
-            if (nadTunerCmd.getOperator() == NAD_QUERY) {
+            if (NAD_QUERY.equals(nadTunerCmd.getOperator())) {
                 queryCmd = new NadMessage.MessageBuilder().prefix(Prefix.Tuner.toString())
                         .variable(nadTunerCmd.getVariable().toString()).operator(nadTunerCmd.getOperator().toString())
                         .value(nadTunerCmd.getValue().toString()).build();
