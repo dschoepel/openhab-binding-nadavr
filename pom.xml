@@ -7,12 +7,12 @@
   <parent>
     <groupId>org.openhab.addons.bundles</groupId>
     <artifactId>org.openhab.addons.reactor.bundles</artifactId>
-    <version>5.2.0</version>
+    <version>5.3.0-SNAPSHOT</version>
     <relativePath/>
   </parent>
 
   <artifactId>org.openhab.binding.nadavr</artifactId>
-  <version>5.2.1</version>
+  <version>5.3.0-SNAPSHOT</version>
 
   <name>openHAB Add-ons :: Bundles :: nadavr Binding</name>
 
@@ -32,6 +32,17 @@
       <id>openhab-release</id>
       <url>https://openhab.jfrog.io/artifactory/libs-release</url>
     </repository>
+    <!-- openHAB 5.3 (Jakarta EE 10 / Jetty 12 / Karaf 4.5) is only published as a snapshot so far -->
+    <repository>
+      <releases>
+        <enabled>false</enabled>
+      </releases>
+      <snapshots>
+        <enabled>true</enabled>
+      </snapshots>
+      <id>openhab-snapshot</id>
+      <url>https://openhab.jfrog.io/artifactory/libs-snapshot</url>
+    </repository>
   </repositories>
 
   <pluginRepositories>
@@ -41,6 +52,17 @@
       </snapshots>
       <id>openhab-release</id>
       <url>https://openhab.jfrog.io/artifactory/libs-release</url>
+    </pluginRepository>
+    <!-- openHAB 5.3 (Jakarta EE 10 / Jetty 12 / Karaf 4.5) is only published as a snapshot so far -->
+    <pluginRepository>
+      <releases>
+        <enabled>false</enabled>
+      </releases>
+      <snapshots>
+        <enabled>true</enabled>
+      </snapshots>
+      <id>openhab-snapshot</id>
+      <url>https://openhab.jfrog.io/artifactory/libs-snapshot</url>
     </pluginRepository>
   </pluginRepositories>
 
