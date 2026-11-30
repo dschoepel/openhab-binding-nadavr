@@ -77,6 +77,11 @@ class NadMsgReaderThreadTest {
         public void close() {
         }
 
+        @Override
+        public String getConnectionName() {
+            return "test:23";
+        }
+
         List<String> texts() {
             return messages.stream().map(m -> m == READ_ERROR ? "READ_ERROR" : new String(m, StandardCharsets.US_ASCII))
                     .toList();

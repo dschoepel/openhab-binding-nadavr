@@ -24,7 +24,7 @@ import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.nadavr.internal.NadAvrConfiguration;
 import org.openhab.binding.nadavr.internal.NadException;
-import org.openhab.binding.nadavr.internal.connector.NadIpConnector;
+import org.openhab.binding.nadavr.internal.connector.NadConnector;
 import org.openhab.binding.nadavr.internal.nadcp.NadCommand;
 import org.openhab.binding.nadavr.internal.nadcp.NadCommand.Prefix;
 import org.openhab.binding.nadavr.internal.nadcp.NadMessage;
@@ -53,7 +53,7 @@ public class NadPopulateInputs {
     ThingUID thingUID;
     NadAvrConfiguration config;
     NadAvrStateDescriptionProvider stateDescriptionProvider;
-    NadIpConnector connection;
+    NadConnector connection;
     private final NadAvrInputSourceList sourceNames;
 
     /**
@@ -68,7 +68,7 @@ public class NadPopulateInputs {
      * @param numberOfInputSources - number of input sources associated with the things model
      * @param scheduler - the thing handler's scheduler that runs the queries
      */
-    public NadPopulateInputs(ThingUID thingUID, NadAvrConfiguration config, NadIpConnector connection,
+    public NadPopulateInputs(ThingUID thingUID, NadAvrConfiguration config, NadConnector connection,
             NadAvrStateDescriptionProvider stateDescriptionProvider, NadAvrInputSourceList sourceNames,
             boolean sendSourceQuery, int numberOfInputSources, ScheduledExecutorService scheduler) {
         this.sourceNames = sourceNames;

@@ -88,7 +88,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
     private NadAvrConfiguration config = new NadAvrConfiguration();
     private NadAvrStateDescriptionProvider stateDescriptionProvider;
 
-    private NadIpConnector connector = new NadIpConnector("127.0.0.1", 23, "OH-Binding-nadavr");
+    private NadConnector connector = new NadIpConnector("127.0.0.1", 23, "OH-binding-nadavr");
     // Input names reported by this receiver
     private final NadAvrInputSourceList sourceNames = new NadAvrInputSourceList();
     private NadPopulateInputs populateInputs;
@@ -150,7 +150,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         }
 
         /* Initialize IP connector for the NAD device */
-        connector = new NadIpConnector(config.ipAddress, config.telnetPort, "OH-binding-" + getThing().getUID());
+        connector = createConnector();
 
         updateStatus(ThingStatus.UNKNOWN);
         /* Start the IP connection to the NAD device */
@@ -176,6 +176,13 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 requestDeviceDetails();
             }, config.refreshInterval, config.refreshInterval, TimeUnit.SECONDS);
         }
+    }
+
+    /**
+     * @return a new, not yet opened connection to the device of the configuration
+     */
+    protected NadConnector createConnector() {
+        return new NadIpConnector(config.ipAddress, config.telnetPort, "OH-binding-" + getThing().getUID());
     }
 
     /**

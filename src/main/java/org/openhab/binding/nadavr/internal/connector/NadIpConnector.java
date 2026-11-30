@@ -142,6 +142,7 @@ public class NadIpConnector extends NadConnector {
      *
      * @return - ip:port as connection name
      */
+    @Override
     public String getConnectionName() {
         return address + ":" + port;
     }

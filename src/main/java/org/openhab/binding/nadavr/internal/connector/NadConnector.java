@@ -168,6 +168,11 @@ public abstract class NadConnector {
     public abstract void close();
 
     /**
+     * @return a name for the connection in log messages, such as the address and port
+     */
+    public abstract String getConnectionName();
+
+    /**
      * Method to ensure the connection is properly closed, stop the thread that handles the feedback messages and close
      * the opened input and output streams.
      */

@@ -50,6 +50,11 @@ class NadConnectorVerificationTest {
             setConnected(false);
         }
 
+        @Override
+        public String getConnectionName() {
+            return "test:23";
+        }
+
         String sent() {
             return sent.toString(StandardCharsets.US_ASCII);
         }
