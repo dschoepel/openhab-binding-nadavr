@@ -101,7 +101,7 @@
 			<channel id="presetDetail" typeId="presetDetail"/>
 			<channel id="fmRdsText" typeId="fmRdsText"/>
 			<channel id="fmRdsName" typeId="fmRdsName"/>
-
+			<channel id="fmBlend" typeId="fmBlend"/>
 		</channels>
 	</channel-group-type>
 

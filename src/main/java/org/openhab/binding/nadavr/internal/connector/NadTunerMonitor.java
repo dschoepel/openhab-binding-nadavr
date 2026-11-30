@@ -47,7 +47,7 @@ public class NadTunerMonitor {
     private static final int FIRST_TICK_DELAY_SECONDS = 5;
     private static final int BAND_QUERY_TICKS = 5;
     private static final int RDS_QUERY_TICKS = 3;
-    // The station name only changes with the station
+    // The station name and blend only change with the station or preset
     private static final int RDS_NAME_QUERY_TICKS = 10;
     private static final int XM_QUERY_TICKS = 10;
     private static final int DLS_QUERY_TICKS = 10;
@@ -144,6 +144,7 @@ public class NadTunerMonitor {
             }
             if (now || tick % RDS_NAME_QUERY_TICKS == 0) {
                 send(NadCommand.TUNER_FM_RDS_NAME_QUERY);
+                send(NadCommand.TUNER_FM_BLEND_QUERY);
             }
         } else if (XM.equals(band) && (now || tick % XM_QUERY_TICKS == 0)) {
             for (NadCommand query : XM_QUERIES) {

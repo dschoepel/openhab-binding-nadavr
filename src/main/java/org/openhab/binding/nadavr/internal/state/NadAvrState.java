@@ -51,6 +51,7 @@ public class NadAvrState {
     private State tunerPresetDetail = UnDefType.UNDEF;
     private State tunerFMRdsText = StringType.EMPTY;
     private State tunerFMRdsName = StringType.EMPTY;
+    private State tunerFMBlend = UnDefType.UNDEF;
     private State tunerXMChannel = StringType.EMPTY;
     private State tunerXMChannelName = new StringType(" ");
     private State tunerXMName = new StringType(" ");
@@ -160,6 +161,8 @@ public class NadAvrState {
                 return mainSleep;
             case CHANNEL_TUNER_FM_RDS_NAME:
                 return tunerFMRdsName;
+            case CHANNEL_TUNER_FM_BLEND:
+                return tunerFMBlend;
             case CHANNEL_MAIN_LISTENING_MODE:
                 return listeningMode;
             case CHANNEL_MAIN_MUTE:
@@ -360,6 +363,22 @@ public class NadAvrState {
             if (!newVal.equals(mainSleep)) {
                 mainSleep = newVal;
                 handler.stateChanged(CHANNEL_MAIN_SLEEP, mainSleep);
+            }
+        }
+    }
+
+    /**
+     * Sets the FM blend mode, which trades stereo separation for less noise on weak stations.
+     *
+     * @param prefix source of the reply; only the tuner has blend
+     * @param on true if blend is on
+     */
+    public void setTunerFMBlend(String prefix, boolean on) {
+        if (TUNER.equals(prefix)) {
+            OnOffType newVal = OnOffType.from(on);
+            if (!newVal.equals(tunerFMBlend)) {
+                tunerFMBlend = newVal;
+                handler.stateChanged(CHANNEL_TUNER_FM_BLEND, tunerFMBlend);
             }
         }
     }

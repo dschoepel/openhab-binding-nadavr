@@ -53,6 +53,9 @@ public enum NadCommand {
     FAN_STATUS("", "Fan.Status", "=", "%s"),
     TUNER_FM_MUTE_QUERY("", "FM.Mute", "?", ""),
     TUNER_FM_MUTE_SET("", "FM.Mute", "=", "%s"),
+    // Not in NAD's C427 command list, but the C427 answers it
+    TUNER_FM_BLEND_QUERY("", "FM.Blend", "?", ""),
+    TUNER_FM_BLEND_SET("", "FM.Blend", "=", "%s"),
     TUNER_FM_FREQUENCY_QUERY("", "FM.Frequency", "?", ""),
     TUNER_FM_FREQUENCY_SET("", "FM.Frequency", "=", "%.1f"),
     TUNER_AM_FREQUENCY_QUERY("", "AM.Frequency", "?", ""),

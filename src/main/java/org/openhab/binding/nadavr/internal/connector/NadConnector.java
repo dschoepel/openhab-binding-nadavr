@@ -735,6 +735,28 @@ public abstract class NadConnector {
     }
 
     /**
+     * Sends an FM blend command: on, off, or a query.
+     *
+     * @param command ON, OFF or REFRESH
+     * @param tuner the tuner prefix
+     * @throws NadUnsupportedCommandTypeException if the command is not ON, OFF or REFRESH
+     * @throws NadException if sending fails
+     */
+    public void sendTunerFmBlendCommand(Command command, Prefix tuner)
+            throws NadUnsupportedCommandTypeException, NadException {
+        NadMessage.MessageBuilder msg = new NadMessage.MessageBuilder().prefix(tuner.toString())
+                .variable(NadCommand.TUNER_FM_BLEND_SET.getVariable());
+        if (command instanceof RefreshType) {
+            msg.operator(NAD_QUERY).value("");
+        } else if (command instanceof OnOffType onOff) {
+            msg.operator("=").value(onOff == OnOffType.ON ? "On" : "Off");
+        } else {
+            throw new NadUnsupportedCommandTypeException("Unsupported FM blend command \"" + command + "\"");
+        }
+        sendCommand(msg.build());
+    }
+
+    /**
      * Sends an FM RDS station name query. The name can only be read.
      *
      * @param command REFRESH

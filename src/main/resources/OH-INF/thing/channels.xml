@@ -152,6 +152,12 @@
 		<description>Tuner FM Mute mode filters weak signals when set to ON</description>
 	</channel-type>
 
+	<channel-type id="fmBlend">
+		<item-type>Switch</item-type>
+		<label>FM Blend</label>
+		<description>Reduces noise and hiss on weak FM stations while keeping some stereo separation, when ON</description>
+	</channel-type>
+
 	<channel-type id="preset">
 		<item-type>String</item-type>
 		<label>Tuner Preset</label>

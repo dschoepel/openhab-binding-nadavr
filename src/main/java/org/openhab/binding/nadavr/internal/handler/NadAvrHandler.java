@@ -534,6 +534,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                 case CHANNEL_TUNER_FM_RDS_NAME:
                     connector.sendTunerFmRdsNameCommand(command, Prefix.Tuner);
                     break;
+                case CHANNEL_TUNER_FM_BLEND:
+                    connector.sendTunerFmBlendCommand(command, Prefix.Tuner);
+                    break;
                 case CHANNEL_TUNER_XM_CHANNEL:
                     connector.sendTunerXMChannelCommand(command, Prefix.Tuner);
                     break;
@@ -736,6 +739,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                         break;
                     case SLEEP_SET:
                         nadavrState.setSleep(msg.getPrefix(), Integer.parseInt(msg.getValue().strip()));
+                        break;
+                    case TUNER_FM_BLEND_SET:
+                        nadavrState.setTunerFMBlend(commandPrefix, NAD_ON.equalsIgnoreCase(msg.getValue().strip()));
                         break;
                     case TUNER_FM_RDS_NAME_SET:
                         nadavrState.setTunerFMRdsName(commandPrefix, msg.getValue().strip());
@@ -1012,7 +1018,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         List<NadCommand> nadTunerRefreshCmds = new ArrayList<>(Arrays.asList(NadCommand.TUNER_BAND_QUERY,
                 NadCommand.TUNER_AM_FREQUENCY_QUERY, NadCommand.TUNER_FM_FREQUENCY_QUERY,
                 NadCommand.TUNER_FM_MUTE_QUERY, NadCommand.TUNER_FM_RDS_TEXT_QUERY, NadCommand.TUNER_FM_RDS_NAME_QUERY,
-                NadCommand.TUNER_PRESET_QUERY, NadCommand.TUNER_XM_CHANNEL_QUERY));
+                NadCommand.TUNER_FM_BLEND_QUERY, NadCommand.TUNER_PRESET_QUERY, NadCommand.TUNER_XM_CHANNEL_QUERY));
 
         // Refresh tuner state information
         for (NadCommand nadTunerCmd : nadTunerRefreshCmds) {
