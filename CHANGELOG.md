@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added the missing text for the two connection error statuses, which showed as
+  `@text/offline.comm-error-...` keys in the UI.
+
 ## 5.2.0 - 2026-10-11
 
 - Builds against openHAB 5.2.0 (Java 21) and runs on openHAB 5.2.1.
