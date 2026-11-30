@@ -138,7 +138,6 @@ public class NadAvrDiscoveryParticipant implements MDNSDiscoveryParticipant {
             String hostName = "";
             if (matchHostName.matches()) {
                 hostName = matchHostName.group(1);
-
             } else {
                 if (logger.isDebugEnabled()) {
                     logger.debug("Could not match hostname: {}", server);
