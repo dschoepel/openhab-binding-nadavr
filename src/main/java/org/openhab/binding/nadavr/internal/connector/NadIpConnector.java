@@ -73,6 +73,8 @@ public class NadIpConnector extends NadConnector {
             dataIn = new DataInputStream(clientSocket.getInputStream());
             this.clientSocket = clientSocket;
             Thread thread = new NadMsgReaderThread(this, msgReaderThreadName);
+            // A blocking socket read needs its own thread; it must not keep the JVM alive
+            thread.setDaemon(true);
             setMsgReaderThread(thread);
             thread.start();
             setConnected(true);
