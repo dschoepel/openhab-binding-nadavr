@@ -31,7 +31,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@link NadAvrState.java} class represents/sets the state of channels (associated items) of an NAD AVR thing.
+ * The {@link NadAvrState} class represents/sets the state of channels (associated items) of an NAD AVR thing.
  *
  * @author Dave J Schoepel - Initial contribution
  */
