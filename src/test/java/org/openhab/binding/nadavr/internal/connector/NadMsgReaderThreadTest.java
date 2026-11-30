@@ -105,6 +105,16 @@ class NadMsgReaderThreadTest {
     }
 
     @Test
+    void crLfLineEndingGivesOneMessage() throws InterruptedException {
+        FakeConnector connector = new FakeConnector(true, "Main.Power=Off\r\nZone2.Power=Off\r", "\n");
+        NadMsgReaderThread reader = new NadMsgReaderThread(connector, "test-reader");
+        reader.start();
+        reader.join(JOIN_TIMEOUT_MS);
+
+        assertThat(connector.texts(), contains("Main.Power=Off\r", "Zone2.Power=Off\r", "READ_ERROR"));
+    }
+
+    @Test
     void tooLongMessageIsCutOffButStillEndsAtItsTerminator() throws InterruptedException {
         String longValue = "x".repeat(NadMsgReaderThread.MAX_MESSAGE_SIZE + 10);
         FakeConnector connector = new FakeConnector(true, "Main.Model=" + longValue + "\r", "Main.Mute=Off\r");
