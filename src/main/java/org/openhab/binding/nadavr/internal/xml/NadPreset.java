@@ -15,7 +15,7 @@ package org.openhab.binding.nadavr.internal.xml;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
 /**
- * The {@link NadPreset.java} class contains fields mapping for xml NadPreset Name Details.
+ * The {@link NadPreset} class contains fields mapping for xml NadPreset Name Details.
  *
  * @author Dave J Schoepel - Initial contribution
  */
