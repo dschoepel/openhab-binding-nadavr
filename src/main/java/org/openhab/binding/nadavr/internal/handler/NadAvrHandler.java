@@ -74,7 +74,13 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
 
     private final Logger logger = LoggerFactory.getLogger(NadAvrHandler.class);
 
-    private static final long POLLING_INTERVAL = TimeUnit.SECONDS.toSeconds(60);
+    // The connection job checks the connection this often
+    private static final int CONNECTION_CHECK_SECONDS = 5;
+    // A quiet connection is probed after this long, and given up after this long without any reply
+    private static final long PROBE_AFTER_SECONDS = 15;
+    private static final long NO_RESPONSE_AFTER_SECONDS = 25;
+    // A lost connection is opened again every this many connection checks (10 s)
+    private static final int RECONNECT_CHECKS = 2;
 
     private @Nullable ScheduledFuture<?> connectionJob;
     private @Nullable ScheduledFuture<?> requestDeviceDetailsJob;
@@ -88,10 +94,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
     private final NadAvrInputSourceList sourceNames = new NadAvrInputSourceList();
     private NadPopulateInputs populateInputs;
     private NadAvrState nadavrState = new NadAvrState(this);
-    private NadTunerMonitor tunerMonitor = new NadTunerMonitor(connector, config, nadavrState, "OH-Binding-nadavr",
-            scheduler);
-
-    private Object sequenceLock = new Object();
+    private NadTunerMonitor tunerMonitor = new NadTunerMonitor(connector, config, nadavrState, scheduler);
+    // Connection checks left before the next reconnect attempt; only used by the connection job
+    private int checksUntilReconnect;
 
     // FM RDS stability check: publish text only after two identical reads in a row
     private String lastRdsRead = "";
@@ -148,8 +153,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         }
 
         /* Initialize IP connector for the NAD device */
-        String threadNamePrefix = "OH-Binding-" + getThing().getUID().getAsString();
-        connector = new NadIpConnector(config.ipAddress, config.telnetPort, threadNamePrefix + "-Connection");
+        connector = new NadIpConnector(config.ipAddress, config.telnetPort, "OH-binding-" + getThing().getUID());
 
         updateStatus(ThingStatus.UNKNOWN);
         /* Start the IP connection to the NAD device */
@@ -166,9 +170,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         } // end if populatInputs
 
         // Start thread to capture state of the tuner input and capture RDS Stream if band is FM
-        if (config.enableTunerSupport && !tunerMonitor.isTmStarted()) {
-            tunerMonitor = new NadTunerMonitor(connector, config, nadavrState, threadNamePrefix, scheduler);
-            tunerMonitor.startTm();
+        tunerMonitor = new NadTunerMonitor(connector, config, nadavrState, scheduler);
+        if (config.enableTunerSupport) {
+            tunerMonitor.start();
         }
         if (logger.isDebugEnabled()) {
             logger.debug("Finished initializing handler for thing {}", getThing().getUID());
@@ -218,7 +222,7 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
             tunerRefreshJob = null;
         }
         populateInputs.stopPi();
-        tunerMonitor.stopTm();
+        tunerMonitor.stop();
         closeConnection();
         super.dispose();
     }
@@ -398,42 +402,50 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
         }
         // Make sure there is no active connection
         cancelConnectionJob();
-        // Schedule connection job with initial delay and Polling Interval in seconds
-        connectionJob = scheduler.scheduleWithFixedDelay(() -> {
-            if (!connector.isConnected()) {
-                if (logger.isDebugEnabled()) {
-                    logger.debug("Trying to reconnect...");
-                }
+        checksUntilReconnect = 0;
+        connectionJob = scheduler.scheduleWithFixedDelay(this::checkConnection, 1, CONNECTION_CHECK_SECONDS,
+                TimeUnit.SECONDS);
+    }
+
+    /**
+     * Opens the connection when it is closed, and closes it when the receiver stopped replying. The receiver only
+     * sends when asked or when something changes, so a quiet connection is probed first. A receiver behind a serial
+     * to Ethernet converter can only be found missing this way: the converter keeps the connection open.
+     */
+    private void checkConnection() {
+        if (connector.isConnected()) {
+            long quietSeconds = connector.getSecondsSinceLastMessage();
+            if (quietSeconds >= NO_RESPONSE_AFTER_SECONDS) {
+                logger.debug("No reply from NAD device @{} for {} s, closing the connection",
+                        connector.getConnectionName(), quietSeconds);
                 closeConnection();
-                String error = null;
-                if (openConnection()) {
-                    synchronized (sequenceLock) {
-                        try {
-                            // Send commands to Receiver to initialize channel states and verify connection
-                            connector.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Main.toString())
-                                    .variable(NadCommand.POWER_QUERY.getVariable())
-                                    .operator(NadCommand.POWER_QUERY.getOperator())
-                                    .value(NadCommand.POWER_QUERY.getValue()).build());
-                        } catch (NadException e) {
-                            error = "@text/offline.comm-error-first-command-after-reconnection";
-                            if (logger.isDebugEnabled()) {
-                                logger.debug("First command after connection failed", e);
-                            }
-                            closeConnection();
-                        }
-                    }
-                } else {
-                    error = "@text/offline.comm-error-reconnection";
-                }
-                if (error != null) {
-                    // Connection errors - set thing to offline and send diagnostic messages
-                    updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, error);
-                } else {
-                    // Connection is active, set thing to ONLINE
-                    updateStatus(ThingStatus.ONLINE);
+                updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, "@text/offline.comm-error-no-response");
+                checksUntilReconnect = RECONNECT_CHECKS;
+            } else if (quietSeconds >= PROBE_AFTER_SECONDS) {
+                try {
+                    connector.sendCommand(mainPowerQuery());
+                } catch (NadException e) {
+                    logger.debug("Probing NAD device @{} failed: {}", connector.getConnectionName(), e.getMessage());
                 }
             }
-        }, 1, POLLING_INTERVAL, TimeUnit.SECONDS);
+            return;
+        }
+        if (--checksUntilReconnect > 0) {
+            return;
+        }
+        checksUntilReconnect = RECONNECT_CHECKS;
+        logger.debug("Trying to reconnect...");
+        closeConnection();
+        // The thing goes ONLINE when the receiver replies, see receivedMessage()
+        if (!openConnection()) {
+            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, "@text/offline.comm-error-reconnection");
+        }
+    }
+
+    private NadMessage mainPowerQuery() {
+        return new NadMessage.MessageBuilder().prefix(Prefix.Main.toString())
+                .variable(NadCommand.POWER_QUERY.getVariable()).operator(NadCommand.POWER_QUERY.getOperator())
+                .value(NadCommand.POWER_QUERY.getValue()).build();
     }
 
     /**
@@ -873,21 +885,9 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
                                     connector.getConnectionName(), e1.getLocalizedMessage());
 
                         }
-                        // pause enough for command status to be returned...
-                        try {
-                            TimeUnit.MILLISECONDS.sleep(50);
-                        } catch (InterruptedException e) {
-                            // The job was cancelled, e.g. by dispose(): stop sending
-                            Thread.currentThread().interrupt();
-                            return;
-                        }
                     }
                 }
             }
-            // });
-        } else {
-            // Not Connected, set to OFFLINE
-            updateStatus(ThingStatus.OFFLINE);
         }
     }
 
@@ -907,15 +907,10 @@ public class NadAvrHandler extends BaseThingHandler implements NadAvrStateChange
      */
     @Override
     public void connectionError(@Nullable String errorMessage) {
-        if (logger.isDebugEnabled()) {
-            logger.debug("Connection error occurred to NAD Device @{}", config.ipAddress + ":" + config.telnetPort);
-        }
-        updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, errorMessage);
-        // To be sure, in case something is still running, try to close the connection..
-        if (connector.isConnected()) {
-            connector.close();
-            ;
-        }
+        logger.debug("Connection to NAD device @{} lost: {}", connector.getConnectionName(), errorMessage);
+        updateStatus(ThingStatusDetail.COMMUNICATION_ERROR, "@text/offline.comm-error-connection-lost");
+        // The connection job opens it again
+        connector.close();
     }
 
     /**

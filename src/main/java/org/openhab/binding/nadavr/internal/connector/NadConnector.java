@@ -20,8 +20,9 @@ import java.io.InterruptedIOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -84,12 +85,15 @@ public abstract class NadConnector {
     protected @Nullable InputStream dataIn;
 
     /** True if the connection is established, false if not */
-    private boolean connected;
+    private volatile boolean connected;
+
+    /** When the last message arrived from the device, from {@link System#nanoTime()} */
+    private volatile long lastMessageNanos = System.nanoTime();
 
     protected String msgReaderThreadName;
     private @Nullable Thread msgReaderThread;
 
-    private List<NadEventListener> listeners = new ArrayList<>();
+    private final List<NadEventListener> listeners = new CopyOnWriteArrayList<>();
 
     /**
      * Constructor for NAD device IP connection
@@ -115,7 +119,18 @@ public abstract class NadConnector {
      * @param connected true if the connection is established
      */
     protected void setConnected(boolean connected) {
+        if (connected) {
+            // A new connection starts the wait for the first message
+            lastMessageNanos = System.nanoTime();
+        }
         this.connected = connected;
+    }
+
+    /**
+     * @return the whole seconds since the last message arrived from the device, or since the connection was opened
+     */
+    public long getSecondsSinceLastMessage() {
+        return TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - lastMessageNanos);
     }
 
     /**
@@ -258,9 +273,10 @@ public abstract class NadConnector {
         }
         // Check for errors
         if (READ_ERROR == incomingMessage) {
-            sendConnectionErrorEvent("Read error on incoming message \"" + HexUtils.bytesToHex(incomingMessage) + "\"");
+            sendConnectionErrorEvent("Reading from the NAD device failed");
             return;
         }
+        lastMessageNanos = System.nanoTime();
         try {
             // Validate the message received from the NAD device
             NadMessage message = NadProtocol.validateResponse(incomingMessage);

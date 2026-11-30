@@ -14,8 +14,7 @@ package org.openhab.binding.nadavr.internal.connector;
 
 import static org.openhab.binding.nadavr.internal.NadAvrBindingConstants.*;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -29,313 +28,154 @@ import org.openhab.binding.nadavr.internal.nadcp.NadCommand.Prefix;
 import org.openhab.binding.nadavr.internal.nadcp.NadMessage;
 import org.openhab.binding.nadavr.internal.state.NadAvrState;
 import org.openhab.core.library.types.OnOffType;
+import org.openhab.core.types.State;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@link NadTunerMonitor} class Monitors for active tuner and turns on RDS stream if FM band is set, Channel
- * information stream if XM band is set, or DLS text stream if DAB band is set.
+ * The {@link NadTunerMonitor} polls the tuner with one scheduled job. It asks for the band every few seconds and,
+ * while a powered-on zone listens to the tuner, for the text that goes with the band: RDS text on FM, channel, artist
+ * and song on XM, and DLS text on DAB. Nothing is sent while the receiver is not connected.
  *
  * @author Dave J Schoepel - Initial contribution
  */
 @NonNullByDefault
 public class NadTunerMonitor {
 
-    Logger logger = LoggerFactory.getLogger(NadTunerMonitor.class);
+    private static final int TICK_SECONDS = 1;
+    private static final int FIRST_TICK_DELAY_SECONDS = 5;
+    private static final int BAND_QUERY_TICKS = 5;
+    private static final int RDS_QUERY_TICKS = 3;
+    private static final int XM_QUERY_TICKS = 10;
+    private static final int DLS_QUERY_TICKS = 10;
+
+    private static final List<NadCommand> XM_QUERIES = List.of(NadCommand.TUNER_XM_CHANNEL_NAME_QUERY,
+            NadCommand.TUNER_XM_SONG_TITLE_QUERY, NadCommand.TUNER_XM_NAME_QUERY);
+
+    private final Logger logger = LoggerFactory.getLogger(NadTunerMonitor.class);
+
+    private final NadConnector connector;
+    private final NadAvrConfiguration config;
+    private final NadAvrState nadavrState;
     private final ScheduledExecutorService scheduler;
-    private @Nullable ScheduledFuture<?> tmJob;
-    private String threadNamePrefix = "";
-    private volatile boolean isTmPaused;
-    private volatile boolean isTmStarted;
-    // Set for good by stopTm(), so that a monitor run still in progress cannot start the text jobs again
+
+    private @Nullable ScheduledFuture<?> job;
     private boolean stopped;
-    private volatile boolean tunerIsActive;
-    private volatile boolean tunerBandIsFM;
-    private volatile boolean tunerBandIsXM;
-    private volatile boolean tunerBandIsDAB;
-    private NadAvrConfiguration config;
-    private NadFMRdsTextStream rdsText;
-    private NadXmRefreshChannelInfo xmInfo;
-    private NadAvrState nadavrState;
-    private NadDABDlsTextStream dlsText;
-    private NadIpConnector connection;
+    private long tick;
 
     /**
-     * Constructor for {@link NadTunerMonitor}
-     *
-     * @param connector - IP connection used by the NAD AVR thing
-     * @param config - configuration details for the NAD AVR thing
-     * @param nadavrState - channel state details for the NAD AVR thing
-     * @param threadNamePrefix - Thread name prefix to match NAD AVR thing
-     * @param scheduler - the thing handler's scheduler that runs the monitor and the text stream queries
+     * @param connector connection to the receiver
+     * @param config configuration of the receiver thing
+     * @param nadavrState channel states of the receiver thing, used to find the band and the zones on the tuner
+     * @param scheduler the thing handler's scheduler
      */
-    public NadTunerMonitor(NadIpConnector connection, NadAvrConfiguration config, NadAvrState nadavrState,
-            String threadNamePrefix, ScheduledExecutorService scheduler) {
-        this.connection = connection;
+    public NadTunerMonitor(NadConnector connector, NadAvrConfiguration config, NadAvrState nadavrState,
+            ScheduledExecutorService scheduler) {
+        this.connector = connector;
         this.config = config;
         this.nadavrState = nadavrState;
         this.scheduler = scheduler;
-        this.rdsText = new NadFMRdsTextStream(connection, scheduler);
-        this.xmInfo = new NadXmRefreshChannelInfo(connection, scheduler);
-        this.dlsText = new NadDABDlsTextStream(connection, scheduler);
-        this.threadNamePrefix = threadNamePrefix;
     }
 
     /**
-     * The tunerMonitorThread determines if an FM RDS stream is active on the Tuner. The tuner source,
-     * must have its band set to FM and be assigned to an input which is powered On for an RDS Stream
-     * to be displayed.
+     * Starts polling. Does nothing once {@link #stop()} has been called.
      */
-    Runnable tunerMonitorThread = new Runnable() {
-        @Override
-        public void run() {
-            tunerBandIsFM = FM.equals(nadavrState.getStateForChannelID(CHANNEL_TUNER_BAND));
-            tunerBandIsXM = XM.equals(nadavrState.getStateForChannelID(CHANNEL_TUNER_BAND));
-            tunerBandIsDAB = DAB.equals(nadavrState.getStateForChannelID(CHANNEL_TUNER_BAND));
-            try {
-                connection.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Tuner.toString())
-                        .variable(NadCommand.TUNER_BAND_QUERY.getVariable().toString())
-                        .operator(NadCommand.TUNER_BAND_QUERY.getOperator().toString())
-                        .value(NadCommand.TUNER_BAND_QUERY.getValue()).build());
-            } catch (NadException e) {
-                logger.error("Error sending tuner band query.  Error: {}", e.getLocalizedMessage());
-            }
-            if (logger.isDebugEnabled()) {
-                logger.debug(
-                        "Start setTunerStatus: tunerIsActive = {}, tunerBandIsFM = {}, tunerBandIsXM = {}, isTmStarted = {}, isTmPaused = {}, isRdsStarted = {}, isRdsPaused = {}, isXMStarted = {}, isXmPaused = {}, isDlsStarted = {}, isDlsPaused = {}",
-                        tunerIsActive, tunerBandIsFM, tunerBandIsXM, isTmStarted, isTmPaused, rdsText.isRdsStarted(),
-                        rdsText.isRdsPaused(), xmInfo.isXmStarted(), xmInfo.isXmPaused(), dlsText.isDlsStarted(),
-                        dlsText.isDlsPaused());
-            }
-            if (tunerBandIsFM || tunerBandIsXM || tunerBandIsDAB) {
-                if (!isTmPaused) {
-                    setTunerStatus();
-                } else {
-                    resumeTm();
-                    setTunerStatus();
-                } // end if !isTmPaused
-            } else { // tunerBand is not FM or XM or DAB pause Monitor and RDS, DLS threads
-                if (!isTmPaused) {
-                    if (rdsText.isRdsStarted() & !rdsText.isRdsPaused()) {
-                        rdsText.pauseRds();
-                    }
-                    if (xmInfo.isXmStarted() & !xmInfo.isXmPaused()) {
-                        xmInfo.pauseXmRefreshChannleInfo();
-                    }
-                    if (dlsText.isDlsStarted() & !dlsText.isDlsPaused()) {
-                        dlsText.pauseDls();
-                    }
-                    pauseTm();
-                } // end if !isTmPaused
-            } // end if tunerBandIsFM or tunerBandIsXM or tunerBandIsDAB
-
-            if (logger.isDebugEnabled()) {
-                logger.debug(
-                        "End setTunerStatus: tunerIsActive = {}, tunerBandIsFM = {}, tunerBandIsXM = {}, isTmStarted = {}, isTmPaused = {}, isRdsStarted = {}, isRdsPaused = {}, isXMStarted = {}, isXmPaused = {}, isDlsStarted = {}, isDlsPaused = {}",
-                        tunerIsActive, tunerBandIsFM, tunerBandIsXM, isTmStarted, isTmPaused, rdsText.isRdsStarted(),
-                        rdsText.isRdsPaused(), xmInfo.isXmStarted(), xmInfo.isXmPaused(), dlsText.isDlsStarted(),
-                        dlsText.isDlsPaused());
-            }
-        }
-    };
-
-    /**
-     * The setTunerStatus() method looks for inputs that are powered On and set to the Tuner source.
-     * When found, depending on the band (FM, XM or DAB) a thread is started to capture additional details streamed to
-     * the Tuner.
-     */
-    public synchronized void setTunerStatus() {
-        if (stopped) {
+    public synchronized void start() {
+        if (stopped || job != null) {
             return;
         }
-        tunerIsActive = false;
-        /*
-         * Check to see which zone sources are set to the tuner
-         */
-        Map<String, Integer> zonesWithTuner = new ConcurrentHashMap<String, Integer>();
-        for (int i = 1; i <= config.getZoneCount(); i++) {
-            switch (i) {
-                case 1:
-                    if (TUNER.equals(nadavrState.getStateForChannelID(CHANNEL_MAIN_SOURCE).toString())
-                            || C427.equals(nadavrState.getStateForChannelID(CHANNEL_MAIN_MODEL).toString())) {
-                        zonesWithTuner.put(CHANNEL_MAIN_SOURCE, i);
-                    }
-                    break;
-                case 2:
-                    if (TUNER.equals(nadavrState.getStateForChannelID(CHANNEL_ZONE2_SOURCE).toString())) {
-                        zonesWithTuner.put(CHANNEL_ZONE2_SOURCE, i);
-                    }
-                    break;
-                case 3:
-                    if (TUNER.equals(nadavrState.getStateForChannelID(CHANNEL_ZONE3_SOURCE).toString())) {
-                        zonesWithTuner.put(CHANNEL_ZONE3_SOURCE, i);
-                    }
-                    break;
-                case 4:
-                    if (TUNER.equals(nadavrState.getStateForChannelID(CHANNEL_ZONE4_SOURCE).toString())) {
-                        zonesWithTuner.put(CHANNEL_ZONE4_SOURCE, i);
-                    }
-                    break;
-                default:
-                    tunerIsActive = false;
-            }
-        }
-        /*
-         * Check to see if a zone that is powered on is using the tuner and the band is set to FM
-         */
-        // If a zone is powered on and using the tuner, then the tuner is active = true
-        for (Map.Entry<String, Integer> source : zonesWithTuner.entrySet()) {
-            String sourceWithTuner = source.getKey();
-            if (!tunerIsActive) {
-                switch (sourceWithTuner) {
-                    case CHANNEL_MAIN_SOURCE:
-                        tunerIsActive = OnOffType.ON.equals(nadavrState.getStateForChannelID(CHANNEL_MAIN_POWER));
-                        break;
-                    case CHANNEL_ZONE2_SOURCE:
-                        tunerIsActive = OnOffType.ON.equals(nadavrState.getStateForChannelID(CHANNEL_ZONE2_POWER));
-                        break;
-                    case CHANNEL_ZONE3_SOURCE:
-                        tunerIsActive = OnOffType.ON.equals(nadavrState.getStateForChannelID(CHANNEL_ZONE3_POWER));
-                        break;
-                    case CHANNEL_ZONE4_SOURCE:
-                        tunerIsActive = OnOffType.ON.equals(nadavrState.getStateForChannelID(CHANNEL_ZONE4_POWER));
-                        break;
-                }
-            }
-        }
-        // If the tuner is active and the band is set to FM, then start/resume the rdsFMTextStream thread.
-        if (tunerIsActive && tunerBandIsFM) {
-            logger.debug("isRdsStarted = {}", rdsText.isRdsStarted());
-            if (!rdsText.isRdsStarted()) {
-                rdsText.start(threadNamePrefix);
-            } else {
-                if (rdsText.isRdsPaused()) {
-                    rdsText.resumeRds();
-                }
-            }
-        } else { // If the tuner is not active make sure the rdsFMTextStream thread is paused.
-            if (rdsText.isRdsStarted() && !rdsText.isRdsPaused()) {
-                rdsText.pauseRds();
-            }
-        }
-        // If the tuner is active and the band is set to XM, then start/resume the NadXmRefreshChannelInfo thread.
-        if (tunerIsActive && tunerBandIsXM) {
-            logger.debug("isXmStarted = {}", xmInfo.isXmStarted());
-            if (!xmInfo.isXmStarted()) {
-                xmInfo.start(threadNamePrefix);
-            } else {
-                if (xmInfo.isXmPaused()) {
-                    xmInfo.resumeXmRefreshChannelInfo();
-                }
-            }
-        } else { // If the tuner is not active make sure the XM Channel Refresh Info thread is paused.
-            if (xmInfo.isXmStarted() && !xmInfo.isXmPaused()) {
-                xmInfo.pauseXmRefreshChannleInfo();
-            }
-        }
-        // If the tuner is active and the band is set to DAB, then start/resume the dlsDABTextStream thread.
-        if (tunerIsActive && tunerBandIsDAB) {
-            logger.debug("isDlsStarted = {}", dlsText.isDlsStarted());
-            if (!dlsText.isDlsStarted()) {
-                dlsText.start(threadNamePrefix);
-            } else {
-                if (dlsText.isDlsPaused()) {
-                    dlsText.resumeDls();
-                }
-            }
-        } else { // If the tuner is not active make sure the dlsDABTextStream thread is paused.
-            if (dlsText.isDlsStarted() && !dlsText.isDlsPaused()) {
-                dlsText.pauseDls();
-            }
-        }
+        job = scheduler.scheduleWithFixedDelay(this::poll, FIRST_TICK_DELAY_SECONDS, TICK_SECONDS, TimeUnit.SECONDS);
     }
 
     /**
-     * The startTm() method starts the tuner monitor thread if it is not running or resumes it
-     * if it is already running.
+     * Stops polling for good.
      */
-    public void startTm() {
-        if (!isTmStarted) { // If the monitor is not running, schedule it and mark it as started.
-            tmJob = scheduler.scheduleWithFixedDelay(tunerMonitorThread, getTmInitialDelay(), getTmPeriodDelay(),
-                    getTimeUnits());
-            isTmStarted = true;
-        } else if (isTmPaused) { // If the monitor is started, but paused, then resume
-            resumeTm();
-        }
-    }
-
-    /**
-     * The pauseTm() method is used to pause the tuner monitor thread when there are no
-     * powered On inputs using the Tuner.
-     */
-    public void pauseTm() {
-        isTmPaused = true;
-    }
-
-    /**
-     * The resumTm() method is used to resume the tuner monitor thread when there are
-     * powered On inputs using the Tuner.
-     */
-    public void resumeTm() {
-        isTmPaused = false;
-    }
-
-    /**
-     * The stopTm() method is used to shutdown the tuner monitor thread.
-     */
-    public synchronized void stopTm() {
+    public synchronized void stop() {
         stopped = true;
-        isTmStarted = false;
-        ScheduledFuture<?> job = tmJob;
+        ScheduledFuture<?> job = this.job;
         if (job != null) {
             job.cancel(true);
-            tmJob = null;
+            this.job = null;
         }
-        logger.debug("TunerMonitor is stopped!");
-        rdsText.stopRds();
-        logger.debug("RdsTextStream is stopping");
-        xmInfo.stopXmRefreshChannelInfo();
-        logger.debug("XmRefreshChannelInfo is stopping");
-        dlsText.stopDls();
-        logger.debug("DlsTextStream is stopping");
     }
 
     /**
-     * @return The tuner monitor thread's running status.
+     * Asks for the text of the current band right away, e.g. after a zone was switched on, instead of waiting for the
+     * next poll.
      */
-    public boolean isTmStarted() {
-        return isTmStarted;
+    public synchronized void setTunerStatus() {
+        if (stopped || !connector.isConnected()) {
+            return;
+        }
+        try {
+            queryText(activeBand(), true);
+        } catch (NadException e) {
+            // A lost connection is reported by the reader thread
+            logger.debug("Tuner query failed: {}", e.getMessage());
+        }
+    }
+
+    private synchronized void poll() {
+        if (stopped || !connector.isConnected()) {
+            return;
+        }
+        tick++;
+        try {
+            if (tick % BAND_QUERY_TICKS == 0) {
+                send(NadCommand.TUNER_BAND_QUERY);
+            }
+            queryText(activeBand(), false);
+        } catch (NadException e) {
+            // A lost connection is reported by the reader thread
+            logger.debug("Tuner query failed: {}", e.getMessage());
+        }
+    }
+
+    private void queryText(@Nullable State band, boolean now) throws NadException {
+        if (band == null) {
+            return;
+        }
+        if (FM.equals(band) && (now || tick % RDS_QUERY_TICKS == 0)) {
+            send(NadCommand.TUNER_FM_RDS_TEXT_QUERY);
+        } else if (XM.equals(band) && (now || tick % XM_QUERY_TICKS == 0)) {
+            for (NadCommand query : XM_QUERIES) {
+                send(query);
+            }
+        } else if (DAB.equals(band) && (now || tick % DLS_QUERY_TICKS == 0)) {
+            send(NadCommand.TUNER_DAB_DLS_TEXT_QUERY);
+        }
     }
 
     /**
-     * @return The tuner monitor thread's paused status.
+     * @return the tuner band if a powered-on zone listens to the tuner, otherwise null
      */
-    public boolean isTmPaused() {
-        return isTmPaused;
+    private @Nullable State activeBand() {
+        return isTunerInUse() ? nadavrState.getStateForChannelID(CHANNEL_TUNER_BAND) : null;
     }
 
-    /**
-     * @return The tunerMonitor thread scheduler startup delay in seconds.
-     */
-    public int getTmInitialDelay() {
-        return 15;
+    private boolean isTunerInUse() {
+        // The C427 is a tuner, so its main zone always listens to it
+        boolean mainOnTuner = TUNER.equals(nadavrState.getStateForChannelID(CHANNEL_MAIN_SOURCE).toString())
+                || C427.equals(nadavrState.getStateForChannelID(CHANNEL_MAIN_MODEL).toString());
+        if (mainOnTuner && isOn(CHANNEL_MAIN_POWER)) {
+            return true;
+        }
+        int zoneCount = config.getZoneCount();
+        return (zoneCount >= 2 && isOnTuner(CHANNEL_ZONE2_SOURCE, CHANNEL_ZONE2_POWER))
+                || (zoneCount >= 3 && isOnTuner(CHANNEL_ZONE3_SOURCE, CHANNEL_ZONE3_POWER))
+                || (zoneCount >= 4 && isOnTuner(CHANNEL_ZONE4_SOURCE, CHANNEL_ZONE4_POWER));
     }
 
-    /**
-     * Check every 5 seconds to see if the tuner is active and the band is set to FM, XM or DAB.
-     * If so, start/resume the appropriate thread. If not, pause the appropriate thread.
-     * 
-     * @return The tunerMonitor thread scheduler delay between executions in seconds.
-     * 
-     */
-    public int getTmPeriodDelay() {
-        return 5;
+    private boolean isOnTuner(String sourceChannel, String powerChannel) {
+        return TUNER.equals(nadavrState.getStateForChannelID(sourceChannel).toString()) && isOn(powerChannel);
     }
 
-    /**
-     * @return The time units to be used for scheduling the tunerMonitor thread.
-     */
-    public TimeUnit getTimeUnits() {
-        return TimeUnit.SECONDS;
+    private boolean isOn(String powerChannel) {
+        return OnOffType.ON.equals(nadavrState.getStateForChannelID(powerChannel));
+    }
+
+    private void send(NadCommand query) throws NadException {
+        connector.sendCommand(new NadMessage.MessageBuilder().prefix(Prefix.Tuner.toString())
+                .variable(query.getVariable()).operator(query.getOperator()).value(query.getValue()).build());
     }
 }
