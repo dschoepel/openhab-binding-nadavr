@@ -39,6 +39,12 @@ Changes from the first review of openhab-addons#22564:
 - One helper sends all commands; leftover comments removed. The README no longer loads the NAD logo
   from NAD's website. 53 unit tests.
 
+Changes from the second review of openhab-addons#22564:
+
+- Fixed: a Thing disabled while the receiver was still connecting could be connected again
+  afterwards. Closing now also stops a connect that is still in progress.
+- Shorter comments and Javadoc; the refresh queries share one helper. 56 unit tests.
+
 ## 5.2.1 - 2026-11-29
 
 - Added the missing text for the two connection error statuses, which showed as
