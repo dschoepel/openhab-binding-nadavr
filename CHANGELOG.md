@@ -25,6 +25,20 @@ Reworked to meet the openhab-addons requirements (branch `addon-ready`):
   openHAB configuration folder.
 - 44 unit tests; README rewritten; NAD documents moved to the `v5.2.1` tag.
 
+Changes from the first review of openhab-addons#22564:
+
+- **Breaking:** the `source` channels publish the input number, the value of their options, instead of
+  the input name. `volume-db` and `volume-fixed-db` are `Number:Dimensionless` (dB), `am-frequency`
+  and `fm-frequency` are `Number:Frequency`, `sleep` is `Number:Time`, and `xm-channel` is a Number.
+- `xm-channel` accepts commands from its item; before, every command was dropped.
+- The `Local` input of zones 2-4 has the same number in its option and its state (10 on the T 778).
+- Without a preset names file, `preset-detail` stays undefined instead of showing the text `UNDEF`.
+- The tuner text is polled while a zone is on, without relying on an input named `Tuner`.
+- Closing the connection no longer holds the handler lock while waiting for the reader thread, and
+  messages arriving during dispose are ignored.
+- One helper sends all commands; leftover comments removed. The README no longer loads the NAD logo
+  from NAD's website. 53 unit tests.
+
 ## 5.2.1 - 2026-11-29
 
 - Added the missing text for the two connection error statuses, which showed as
